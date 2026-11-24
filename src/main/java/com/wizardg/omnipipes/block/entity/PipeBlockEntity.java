@@ -37,6 +37,7 @@ import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.transfer.resource.RegisteredResource;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.energy.EnergyHandlerUtil;
 import org.jspecify.annotations.Nullable;
 
@@ -628,19 +629,25 @@ public class PipeBlockEntity extends BlockEntity {
     }
 
     // ResourceHandlerUtil.move for one slot. A target taking less than offered is out of room, so it's refused.
+    // Fluids skip the simulated extract: some tanks (Custom Machinery's) lose what a simulation took when it's rolled back.
     private static <R extends RegisteredResource<?>> int moveSlot(ResourceHandler<R> from, int index, R resource, ResourceHandler<R> to,
                                                                   int amount, Set<Object> refused) {
         try (Transaction transaction = Transaction.openRoot()) {
             int available;
-            try (Transaction simulate = Transaction.open(transaction)) {
+            if (resource instanceof FluidResource) available = Math.min(amount, from.getAmountAsInt(index));
+            else try (Transaction simulate = Transaction.open(transaction)) {
                 available = from.extract(index, resource, amount, simulate);
             }
-            if (available == 0) return 0;
+            if (available <= 0) return 0;
             int inserted = to.insert(resource, available, transaction);
             if (inserted < available) refused.add(resource);
-            if (inserted == 0 || inserted != from.extract(index, resource, inserted, transaction)) return 0;
+            if (inserted == 0) return 0;
+            int taken = from.extract(index, resource, inserted, transaction);
+            if (taken == 0) return 0;
+            // The source gave less than the target took: take the extra back out of the target instead of rolling back.
+            if (taken < inserted && to.extract(resource, inserted - taken, transaction) != inserted - taken) return 0;
             transaction.commit();
-            return inserted;
+            return taken;
         }
     }
 
