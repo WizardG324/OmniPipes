@@ -1,3 +1,7 @@
+## v2.0
+- GUI overhaul
+- Added a new distribution mode: Split Evenly
+
 ## v1.2
 - Added Mekanism compat to transfer chemicals and heat
 - Added Ars Nouveau compat to transfer source

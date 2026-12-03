@@ -21,7 +21,7 @@ public record SetFilterPayload(int containerId, int slot, ItemStack stack) imple
             SetFilterPayload::new);
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToServer(TYPE, STREAM_CODEC, SetFilterPayload::handle);
+        event.registrar("2").playToServer(TYPE, STREAM_CODEC, SetFilterPayload::handle);
     }
 
     private static void handle(SetFilterPayload payload, IPayloadContext context) {

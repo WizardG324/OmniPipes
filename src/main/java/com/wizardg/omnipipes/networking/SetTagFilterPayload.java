@@ -24,7 +24,7 @@ public record SetTagFilterPayload(boolean offhand, List<ResourceLocation> tags) 
             SetTagFilterPayload::new);
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToServer(TYPE, STREAM_CODEC, SetTagFilterPayload::handle);
+        event.registrar("2").playToServer(TYPE, STREAM_CODEC, SetTagFilterPayload::handle);
     }
 
     private static void handle(SetTagFilterPayload payload, IPayloadContext context) {

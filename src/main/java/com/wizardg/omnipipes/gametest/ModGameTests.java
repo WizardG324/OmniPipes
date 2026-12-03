@@ -348,7 +348,7 @@ public class ModGameTests {
         PipeBlockEntity be = helper.<PipeBlockEntity>getBlockEntity(new BlockPos(1, 1, 1));
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         PipeMenu menu = new PipeMenu(0, player.getInventory(), be, Direction.SOUTH);
-        int firstFilterSlot = menu.slots.size() - PipeMenu.GRID_COLS * PipeMenu.GRID_ROWS;
+        int firstFilterSlot = menu.slots.size() - PipeMenu.GRID_COLS * PipeMenu.MAX_ROWS;
         var filter = be.getFilter(Direction.SOUTH, false);
 
         menu.setCarried(new ItemStack(Items.DIAMOND, 3));
@@ -412,6 +412,19 @@ public class ModGameTests {
         filter.set(0, new ItemStack(Items.DIAMOND));
         filter.setAmount(0, 1);
         helper.succeedWhen(() -> helper.assertTrue(diamonds(helper, 2) == 1 && diamonds(helper, 3) == 1, "each insert should get one diamond"));
+    }
+
+    // Split evenly: one transfer of 8 diamonds over 3 inserts lands as 3, 3 and 2.
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void distributionEven(GameTestHelper helper) {
+        pipeRow(helper, Side.EXTRACT, Side.INSERT, Side.INSERT, Side.INSERT);
+        helper.<BarrelBlockEntity>getBlockEntity(new BlockPos(1, 1, 2)).setItem(0, new ItemStack(Items.DIAMOND, 8));
+        helper.<PipeBlockEntity>getBlockEntity(new BlockPos(1, 1, 1)).setDistribution(Direction.SOUTH, PipeBlockEntity.Distribution.EVEN);
+        helper.succeedWhen(() -> {
+            int a = diamonds(helper, 2), b = diamonds(helper, 3), c = diamonds(helper, 4);
+            helper.assertTrue(a + b + c == 8, "all 8 should move in one transfer");
+            helper.assertTrue(Math.min(a, Math.min(b, c)) == 2 && Math.max(a, Math.max(b, c)) == 3, "split should be 3, 3, 2, got " + a + ", " + b + ", " + c);
+        });
     }
 
     // Speed stays between the tier's fastest and 200 ticks, a slower speed spaces transfers out,

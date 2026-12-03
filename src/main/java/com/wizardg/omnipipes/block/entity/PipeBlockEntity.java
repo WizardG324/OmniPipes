@@ -103,7 +103,7 @@ public class PipeBlockEntity extends BlockEntity {
 
     // Order an extracting side hands items to its insert sides in.
     public enum Distribution {
-        CLOSEST, FURTHEST, ROUND_ROBIN, RANDOM
+        CLOSEST, FURTHEST, ROUND_ROBIN, RANDOM, EVEN // saved by ordinal, add new modes at the end
     }
 
     // Connected pipes. A change marks it invalid, then the next pipe to look walks the network into a fresh one.
@@ -207,7 +207,8 @@ public class PipeBlockEntity extends BlockEntity {
         return switch (getDistribution(dir)) {
             case CLOSEST -> targets;
             case FURTHEST -> targets.reversed();
-            case ROUND_ROBIN -> {
+            // Even rotates too, so the bigger shares of an uneven split take turns.
+            case ROUND_ROBIN, EVEN -> {
                 int start = roundRobin[dir.ordinal()]++ % targets.size();
                 List<Target> rotated = new ArrayList<>(targets.subList(start, targets.size()));
                 rotated.addAll(targets.subList(0, start));
@@ -586,6 +587,16 @@ public class PipeBlockEntity extends BlockEntity {
         if (from == null) return 0;
         BlockPos src = pipe.worldPosition.relative(dir);
         int left = amount;
+        if (pipe.getDistribution(dir) == Distribution.EVEN) {
+            // Equal shares (8 over 3 = 3, 3, 2). A share a target refuses is split among the ones after it,
+            // and the greedy pass below gives what's still left to anyone with room.
+            List<Target> open = targets.stream().filter(t -> !t.pos.equals(src)).toList();
+            for (int k = 0; k < open.size() && left > 0; k++) {
+                Target t = open.get(k);
+                left -= mover.move(from, t.pipe.neighbor(cap, t.dir), Math.ceilDiv(left, open.size() - k), t);
+            }
+            if (left == amount) return 0;
+        }
         for (Target t : targets) {
             if (left <= 0) break;
             if (!t.pos.equals(src)) left -= mover.move(from, t.pipe.neighbor(cap, t.dir), left, t);
