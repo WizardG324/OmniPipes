@@ -1,5 +1,6 @@
 package com.wizardg.omnipipes;
 
+import com.wizardg.omnipipes.config.ClientConfig;
 import com.wizardg.omnipipes.config.ServerConfig;
 import org.slf4j.Logger;
 
@@ -52,6 +53,7 @@ public class OmniPipes {
         modEventBus.addListener(SetTagFilterPayload::register);
 
         modContainer.registerConfig(ModConfig.Type.SERVER, ServerConfig.SPEC);
+        modContainer.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
     }
 
     @EventBusSubscriber(modid = MODID, value = Dist.CLIENT)

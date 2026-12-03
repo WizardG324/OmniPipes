@@ -95,6 +95,9 @@ public class ModGameTests {
     public static final DeferredHolder<Consumer<GameTestHelper>, Consumer<GameTestHelper>> DISTRIBUTION_ROUND_ROBIN =
             TEST_FUNCTIONS.register("distribution_round_robin", () -> ModGameTests::distributionRoundRobin);
 
+    public static final DeferredHolder<Consumer<GameTestHelper>, Consumer<GameTestHelper>> DISTRIBUTION_EVEN =
+            TEST_FUNCTIONS.register("distribution_even", () -> ModGameTests::distributionEven);
+
     public static final DeferredHolder<Consumer<GameTestHelper>, Consumer<GameTestHelper>> SPEED_SETTING =
             TEST_FUNCTIONS.register("speed_setting", () -> ModGameTests::speedSetting);
 
@@ -167,6 +170,7 @@ public class ModGameTests {
         event.registerTest(id("extract_batch"), new FunctionGameTestInstance(EXTRACT_BATCH.getKey(), testData));
         event.registerTest(id("distribution_furthest"), new FunctionGameTestInstance(DISTRIBUTION_FURTHEST.getKey(), testData));
         event.registerTest(id("distribution_round_robin"), new FunctionGameTestInstance(DISTRIBUTION_ROUND_ROBIN.getKey(), testData));
+        event.registerTest(id("distribution_even"), new FunctionGameTestInstance(DISTRIBUTION_EVEN.getKey(), testData));
         event.registerTest(id("speed_setting"), new FunctionGameTestInstance(SPEED_SETTING.getKey(), testData));
         event.registerTest(id("fluid_filter"), new FunctionGameTestInstance(FLUID_FILTER.getKey(), testData));
         event.registerTest(id("reload_keeps_working"), new FunctionGameTestInstance(RELOAD_KEEPS_WORKING.getKey(), testData));
@@ -367,7 +371,7 @@ public class ModGameTests {
         PipeBlockEntity be = helper.getBlockEntity(new BlockPos(1, 1, 1), PipeBlockEntity.class);
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         PipeMenu menu = new PipeMenu(0, player.getInventory(), be, Direction.SOUTH);
-        int firstFilterSlot = menu.slots.size() - PipeMenu.GRID_COLS * PipeMenu.GRID_ROWS;
+        int firstFilterSlot = menu.slots.size() - PipeMenu.GRID_COLS * PipeMenu.MAX_ROWS;
         var filter = be.getFilter(Direction.SOUTH, false);
 
         menu.setCarried(new ItemStack(Items.DIAMOND, 3));
@@ -535,6 +539,18 @@ public class ModGameTests {
         filter.set(0, new ItemStack(Items.DIAMOND));
         filter.setAmount(0, 1);
         helper.succeedWhen(() -> helper.assertTrue(diamonds(helper, 2) == 1 && diamonds(helper, 3) == 1, "each insert should get one diamond"));
+    }
+
+    // Split evenly: one transfer of 8 diamonds over 3 inserts lands as 3, 3 and 2.
+    private static void distributionEven(GameTestHelper helper) {
+        pipeRow(helper, Side.EXTRACT, Side.INSERT, Side.INSERT, Side.INSERT);
+        helper.getBlockEntity(new BlockPos(1, 1, 2), BarrelBlockEntity.class).setItem(0, new ItemStack(Items.DIAMOND, 8));
+        helper.getBlockEntity(new BlockPos(1, 1, 1), PipeBlockEntity.class).setDistribution(Direction.SOUTH, PipeBlockEntity.Distribution.EVEN);
+        helper.succeedWhen(() -> {
+            int a = diamonds(helper, 2), b = diamonds(helper, 3), c = diamonds(helper, 4);
+            helper.assertTrue(a + b + c == 8, "all 8 should move in one transfer");
+            helper.assertTrue(Math.min(a, Math.min(b, c)) == 2 && Math.max(a, Math.max(b, c)) == 3, "split should be 3, 3, 2, got " + a + ", " + b + ", " + c);
+        });
     }
 
     // Speed stays between the tier's fastest and 200 ticks, a slower speed spaces transfers out,

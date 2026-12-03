@@ -40,17 +40,16 @@ public class PipeMenu extends AbstractContainerMenu {
     public static final int DISTRIBUTION = 8;
     public static final int SPEED = 9; // forward = faster (fewer ticks)
     public static final int SPEED_BY_TEN = 10;
+    // How many filter rows the screen shows (client setting): ROWS_BASE + rows.
+    public static final int ROWS_BASE = 90;
     // Amount buttons carry the filter slot too: AMOUNT_BASE + slot * 4 + (down ? 1 : 0) + (by ten ? 2 : 0).
     public static final int AMOUNT_BASE = 100;
 
-    // Layout shared with PipeScreen, slot positions are relative to the panel's top left.
-    public static final int PANEL_HEIGHT = 200;
-    public static final int STRIP_X = 178; // upgrade strip sits just right of the 176 wide panel
-    public static final int INVENTORY_Y = PANEL_HEIGHT - 82;
-    public static final int GRID_X = 8;
-    public static final int GRID_Y = 64;
+    // Slot positions are set by PipeScreen, which lays the screen out from the client settings.
     public static final int GRID_COLS = 9;
-    public static final int GRID_ROWS = 2;
+    public static final int MAX_ROWS = 4;
+    public static final int MIN_ROWS = 2;
+    private static final int GRID_SLOTS = GRID_COLS * MAX_ROWS;
 
     private static final int UPGRADE_SLOTS = PipeBlockEntity.UPGRADES_PER_SIDE;
     private static final int PLAYER_END = UPGRADE_SLOTS + 36;
@@ -65,11 +64,12 @@ public class PipeMenu extends AbstractContainerMenu {
     // Server side view state, synced to the client through viewData.
     private boolean insertTab;
     private int scroll;
+    private int rows = MIN_ROWS; // both sides
 
     public PipeMenu(int containerId, Inventory inventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, inventory, extraData.readBlockPos(), extraData.readEnum(Direction.class), null,
-                readSideData(extraData), new SimpleContainerData(5 + 2 * GRID_COLS * GRID_ROWS), new SimpleContainer(6 * UPGRADE_SLOTS),
-                new SimpleContainer(GRID_COLS * GRID_ROWS));
+                readSideData(extraData), new SimpleContainerData(5 + 2 * GRID_SLOTS), new SimpleContainer(6 * UPGRADE_SLOTS),
+                new SimpleContainer(GRID_SLOTS));
     }
 
     // Written when the menu opens so the screen starts with the real mode and settings instead of zeros for a tick.
@@ -102,20 +102,16 @@ public class PipeMenu extends AbstractContainerMenu {
         addDataSlots(this.viewData);
 
         int first = side.ordinal() * UPGRADE_SLOTS;
-        addSlot(new UpgradeSlot(upgrades, first, STRIP_X + 5, 5, ModTags.Items.TIER_UPGRADES));
+        addSlot(new UpgradeSlot(upgrades, first, 0, 0, ModTags.Items.TIER_UPGRADES));
         for (int i = 1; i < UPGRADE_SLOTS; i++)
-            addSlot(new UpgradeSlot(upgrades, first + i, STRIP_X + 5, 11 + i * 18, ModTags.Items.TYPE_UPGRADES));
+            addSlot(new UpgradeSlot(upgrades, first + i, 0, 0, ModTags.Items.TYPE_UPGRADES));
 
-        for (int row = 0; row < 3; row++)
-            for (int col = 0; col < 9; col++)
-                addSlot(new Slot(inventory, 9 + row * 9 + col, 8 + col * 18, INVENTORY_Y + row * 18));
-        for (int col = 0; col < 9; col++)
-            addSlot(new Slot(inventory, col, 8 + col * 18, INVENTORY_Y + 58));
+        for (int i = 0; i < 36; i++)
+            addSlot(new Slot(inventory, i < 27 ? 9 + i : i - 27, 0, 0)); // main inventory, then hotbar
 
         Container ghostContainer = ghosts != null ? ghosts : new FilterView();
-        for (int row = 0; row < GRID_ROWS; row++)
-            for (int col = 0; col < GRID_COLS; col++)
-                addSlot(new GhostSlot(ghostContainer, row * GRID_COLS + col, GRID_X + col * 18, GRID_Y + row * 18));
+        for (int i = 0; i < GRID_SLOTS; i++)
+            addSlot(new GhostSlot(ghostContainer, i));
     }
 
     // Which upgrades a slot of the upgrade strip takes, null for any other slot.
@@ -135,7 +131,7 @@ public class PipeMenu extends AbstractContainerMenu {
         return AMOUNT_BASE + filterSlot * 4 + (up ? 0 : 1) + (byTen ? 2 : 0);
     }
 
-    // Amount set on a visible filter slot (0-17), 0 if none. Menu data syncs as shorts, so each amount comes in two halves.
+    // Amount set on a visible filter slot (0-35), 0 if none. Menu data syncs as shorts, so each amount comes in two halves.
     public int amount(int filterSlot) {
         return (viewData.get(6 + filterSlot * 2) & 0xFFFF) << 16 | viewData.get(5 + filterSlot * 2) & 0xFFFF;
     }
@@ -143,7 +139,7 @@ public class PipeMenu extends AbstractContainerMenu {
     // Typed into a visible filter slot (middle click), see SetFilterAmountPayload.
     public void setAmount(int filterSlot, int amount) {
         int index = scroll * GRID_COLS + filterSlot;
-        if (be != null && filterSlot >= 0 && filterSlot < GRID_COLS * GRID_ROWS && index < filter().entries().size())
+        if (be != null && filterSlot >= 0 && filterSlot < GRID_COLS * rows && index < filter().entries().size())
             filter().setAmount(index, amount);
     }
 
@@ -187,7 +183,17 @@ public class PipeMenu extends AbstractContainerMenu {
     }
 
     public int maxScroll() {
-        return Math.max(0, viewData.get(2) / GRID_COLS + 1 - GRID_ROWS); // always leaves room for one more entry
+        return Math.max(0, viewData.get(2) / GRID_COLS + 1 - rows); // always leaves room for one more entry
+    }
+
+    public int rows() {
+        return rows;
+    }
+
+    // The client calls this directly and through ROWS_BASE, so both sides agree on what's visible.
+    public void setRows(int rows) {
+        this.rows = Mth.clamp(rows, MIN_ROWS, MAX_ROWS);
+        if (be != null) scroll = Mth.clamp(scroll, 0, maxScroll());
     }
 
     public boolean whitelist() {
@@ -205,6 +211,10 @@ public class PipeMenu extends AbstractContainerMenu {
     @Override
     public boolean clickMenuButton(Player player, int buttonId) {
         if (be == null) return false;
+        if (buttonId >= ROWS_BASE + MIN_ROWS && buttonId <= ROWS_BASE + MAX_ROWS) {
+            setRows(buttonId - ROWS_BASE);
+            return true;
+        }
         if (buttonId >= AMOUNT_BASE) {
             int id = buttonId - AMOUNT_BASE;
             int index = scroll * GRID_COLS + id / 4;
@@ -247,6 +257,7 @@ public class PipeMenu extends AbstractContainerMenu {
         }
         if (be == null || input != ContainerInput.PICKUP) return;
         int slot = slotIndex - GHOST_START;
+        if (slot >= GRID_COLS * rows) return;
         ItemStack contents = buttonNum == 1 ? PipeFilter.contentsOf(getCarried()) : ItemStack.EMPTY;
         if (!contents.isEmpty()) setFilterSlot(slot, contents);
         else if (buttonNum == 1) {
@@ -255,9 +266,9 @@ public class PipeMenu extends AbstractContainerMenu {
         } else setFilterSlot(slot, getCarried());
     }
 
-    // Puts a ghost copy of stack into a visible filter slot (0-17), from a click or a recipe viewer drag.
+    // Puts a ghost copy of stack into a visible filter slot (0-35), from a click or a recipe viewer drag.
     public void setFilterSlot(int slot, ItemStack stack) {
-        if (be == null || stack.isEmpty() || slot < 0 || slot >= GRID_COLS * GRID_ROWS) return;
+        if (be == null || stack.isEmpty() || slot < 0 || slot >= GRID_COLS * rows) return;
         filter().set(scroll * GRID_COLS + slot, stack);
         scroll = Mth.clamp(scroll, 0, maxScroll());
     }
@@ -312,14 +323,14 @@ public class PipeMenu extends AbstractContainerMenu {
 
         @Override
         public int getCount() {
-            return 5 + 2 * GRID_COLS * GRID_ROWS;
+            return 5 + 2 * GRID_SLOTS;
         }
     }
 
     // Server side window into the shown filter's entries, the grid slots read through it so vanilla syncs them.
     private class FilterView extends SimpleContainer {
         FilterView() {
-            super(GRID_COLS * GRID_ROWS);
+            super(GRID_SLOTS);
         }
 
         @Override
@@ -353,10 +364,15 @@ public class PipeMenu extends AbstractContainerMenu {
         }
     }
 
-    // Shows a filter entry, clicks are handled in clicked() so items never really go in or out.
-    private static class GhostSlot extends Slot {
-        GhostSlot(Container container, int index, int x, int y) {
-            super(container, index, x, y);
+    // Shows a filter entry, clicks are handled in clicked() so items never really go in or out. Rows past the shown ones are hidden.
+    private class GhostSlot extends Slot {
+        GhostSlot(Container container, int index) {
+            super(container, index, 0, 0);
+        }
+
+        @Override
+        public boolean isActive() {
+            return getContainerSlot() < GRID_COLS * rows;
         }
 
         @Override

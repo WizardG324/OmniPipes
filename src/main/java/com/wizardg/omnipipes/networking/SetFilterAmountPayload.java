@@ -20,7 +20,7 @@ public record SetFilterAmountPayload(int containerId, int slot, int amount) impl
             SetFilterAmountPayload::new);
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToServer(TYPE, STREAM_CODEC, SetFilterAmountPayload::handle);
+        event.registrar("2").playToServer(TYPE, STREAM_CODEC, SetFilterAmountPayload::handle);
     }
 
     private static void handle(SetFilterAmountPayload payload, IPayloadContext context) {

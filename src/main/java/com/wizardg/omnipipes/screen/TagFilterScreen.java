@@ -1,12 +1,15 @@
 package com.wizardg.omnipipes.screen;
 
+import com.wizardg.omnipipes.client.gui.FlatButton;
+import com.wizardg.omnipipes.client.gui.GuiSettingsScreen;
+import com.wizardg.omnipipes.client.gui.Icons;
+import com.wizardg.omnipipes.client.gui.Theme;
 import com.wizardg.omnipipes.item.TagFilterItem;
 import com.wizardg.omnipipes.networking.SetTagFilterPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -29,8 +32,11 @@ import java.util.stream.Stream;
 // Edits the tag list of the Tag Filter in hand: type a tag (matching tags are suggested), or click one of the tags of
 // whatever is in the other hand. Every change is sent to the server right away.
 public class TagFilterScreen extends Screen {
-    private static final int ROW = 16;
+    private static final int ROW = 14;
     private static final int ROWS = TagFilterItem.MAX_TAGS; // the right column shows as many rows as the list can hold
+    private static final int WIDTH = 316;
+    private static final int HEIGHT = 258;
+    private static final int LIST_Y = 74;
 
     private final InteractionHand hand;
     private final List<Identifier> tags;
@@ -38,7 +44,9 @@ public class TagFilterScreen extends Screen {
     private String typed = "";
     private Component status = Component.empty();
     private final List<Identifier> allTags; // every item and fluid tag, for suggestions
-    private final List<Button> offered = new ArrayList<>();
+    private final List<FlatButton> offered = new ArrayList<>();
+    private Theme theme;
+    private int left, top;
     private List<Identifier> offeredTags = List.of(); // all of them, the column shows ROWS starting at offerScroll
     private int offerScroll;
 
@@ -55,10 +63,21 @@ public class TagFilterScreen extends Screen {
         minecraft.setScreen(new TagFilterScreen(hand, TagFilterItem.tags(minecraft.player.getItemInHand(hand))));
     }
 
+    private Theme theme() {
+        return theme;
+    }
+
     @Override
     protected void init() {
-        int mid = width / 2;
-        input = addRenderableWidget(new EditBox(font, mid - 150, 30, 250, 18, Component.translatable("screen.omni_pipes.tag_filter.input")));
+        theme = Theme.current(null);
+        left = (width - WIDTH) / 2;
+        top = Math.max(2, (height - HEIGHT) / 2);
+        addRenderableWidget(new FlatButton(left + WIDTH - 26, top + 6, 20, 20, this::theme,
+                b -> minecraft.setScreen(new GuiSettingsScreen(this)))
+                .icon(() -> Icons.GEAR)).setTooltip(Tooltip.create(Component.translatable("screen.omni_pipes.settings")));
+        input = addRenderableWidget(new EditBox(font, left + 10, top + 34, 248, 10, Component.translatable("screen.omni_pipes.tag_filter.input")));
+        input.setBordered(false);
+        input.setTextColor(theme.text());
         input.setMaxLength(128);
         input.setHint(Component.literal("c:ingots").withStyle(ChatFormatting.DARK_GRAY));
         input.setValue(typed);
@@ -69,16 +88,17 @@ public class TagFilterScreen extends Screen {
             offerTags();
         });
         setInitialFocus(input);
-        addRenderableWidget(Button.builder(Component.translatable("screen.omni_pipes.tag_filter.add"), b -> add(parse(input.getValue())))
-                .bounds(mid + 104, 29, 46, 20).build());
+        addRenderableWidget(new FlatButton(left + WIDTH - 50, top + 28, 44, 20, this::theme, b -> add(parse(input.getValue())))
+                .label(() -> Component.translatable("screen.omni_pipes.tag_filter.add")));
 
         // Current tags on the left, click to remove.
         for (int i = 0; i < tags.size(); i++) {
             Identifier tag = tags.get(i);
-            addRenderableWidget(Button.builder(Component.literal("#" + tag), b -> {
+            Component name = Component.literal("#" + tag + "  ×");
+            addRenderableWidget(new FlatButton(left + 10, top + LIST_Y + i * ROW, 142, ROW - 1, this::theme, b -> {
                 tags.remove(tag);
                 changed();
-            }).bounds(mid - 150, 76 + i * ROW, 145, 14).tooltip(Tooltip.create(Component.translatable("screen.omni_pipes.tag_filter.remove"))).build());
+            }).style(FlatButton.Style.ROW).label(() -> name)).setTooltip(Tooltip.create(Component.translatable("screen.omni_pipes.tag_filter.remove")));
         }
         offerTags();
     }
@@ -93,18 +113,20 @@ public class TagFilterScreen extends Screen {
                 .sorted(Comparator.comparing((Identifier id) -> !id.getPath().startsWith(text) && !id.toString().startsWith(text)));
         offeredTags = source.filter(id -> !tags.contains(id)).distinct().toList();
         offerScroll = Math.clamp(offerScroll, 0, Math.max(0, offeredTags.size() - ROWS));
-        int mid = width / 2;
         for (int i = 0; i < Math.min(ROWS, offeredTags.size() - offerScroll); i++) {
             Identifier tag = offeredTags.get(offerScroll + i);
-            offered.add(addRenderableWidget(Button.builder(Component.literal("#" + tag), b -> add(tag))
-                    .bounds(mid + 5, 76 + i * ROW, 145, 14).tooltip(Tooltip.create(Component.translatable("screen.omni_pipes.tag_filter.pick"))).build()));
+            Component name = Component.literal("+ #" + tag);
+            FlatButton row = new FlatButton(left + 164, top + LIST_Y + i * ROW, 142, ROW - 1, this::theme, b -> add(tag))
+                    .style(FlatButton.Style.ROW).label(() -> name);
+            row.setTooltip(Tooltip.create(Component.translatable("screen.omni_pipes.tag_filter.pick")));
+            offered.add(addRenderableWidget(row));
         }
     }
 
     // The mouse wheel over the right column scrolls it when there are more tags than rows.
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (mouseX >= width / 2.0 && offeredTags.size() > ROWS && scrollY != 0) {
+        if (mouseX >= left + WIDTH / 2.0 && offeredTags.size() > ROWS && scrollY != 0) {
             offerScroll -= (int) Math.signum(scrollY);
             offerTags();
             return true;
@@ -162,18 +184,36 @@ public class TagFilterScreen extends Screen {
         return super.keyPressed(event);
     }
 
+    // Dimmed instead of blurred, like the pipe screen.
+    @Override
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+        extractTransparentBackground(graphics);
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        super.extractRenderState(graphics, mouseX, mouseY, a);
-        int mid = width / 2;
-        graphics.centeredText(font, title, mid, 12, 0xFFFFFFFF);
-        graphics.text(font, status, mid - 150, 52, 0xFFFFFFFF);
-        graphics.text(font, Component.translatable("screen.omni_pipes.tag_filter.list", tags.size(), TagFilterItem.MAX_TAGS), mid - 150, 64, 0xFFA0A0A0);
-        graphics.text(font, Component.translatable(typed.isBlank() ? "screen.omni_pipes.tag_filter.other_hand" : "screen.omni_pipes.tag_filter.matching"),
-                mid + 5, 64, 0xFFA0A0A0);
+        theme = Theme.current(null);
+        int x = left, y = top;
+        theme.panel(graphics, x, y, WIDTH, HEIGHT);
+        graphics.text(font, title, x + 7, y + 12, theme.text(), false);
+        Component count = Component.translatable("screen.omni_pipes.tag_filter.count", tags.size(), TagFilterItem.MAX_TAGS);
+        graphics.text(font, count, x + WIDTH - 30 - font.width(count), y + 12, theme.muted(), false);
+        Theme.box(graphics, x + 6, y + 30, 256, 16, theme.slot(), input.isFocused() ? theme.accent() : theme.border());
+        input.setTextColor(theme.text());
+        graphics.text(font, status, x + 7, y + 50, theme.text(), false);
+        for (int cx : new int[]{x + 6, x + 160}) Theme.box(graphics, cx, y + 60, 150, LIST_Y + ROWS * ROW + 3 - 60, theme.surface(), theme.border());
+        graphics.text(font, Component.translatable("screen.omni_pipes.tag_filter.current"), x + 10, y + 63, theme.muted(), false);
+        Component right = Component.translatable(typed.isBlank() ? "screen.omni_pipes.tag_filter.other_hand" : "screen.omni_pipes.tag_filter.matching");
+        graphics.pose().pushMatrix();
+        float scale = Math.min(1, 142f / font.width(right));
+        graphics.pose().translate(x + 164, y + 63);
+        graphics.pose().scale(scale, scale);
+        graphics.text(font, right, 0, 0, theme.muted(), false);
+        graphics.pose().popMatrix();
         if (offeredTags.size() > ROWS)
             graphics.text(font, Component.translatable("screen.omni_pipes.tag_filter.scroll", offerScroll + 1, offerScroll + ROWS, offeredTags.size()),
-                    mid + 5, 78 + ROWS * ROW, 0xFFA0A0A0);
+                    x + 164, y + HEIGHT - 10, theme.muted(), false);
+        super.extractRenderState(graphics, mouseX, mouseY, a);
     }
 
     @Override
