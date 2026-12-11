@@ -126,7 +126,7 @@ public class PipeBlock extends Block implements EntityBlock {
     }
 
     // New block connections start as INSERT, existing modes are kept.
-    // Pipes only connect to the exact same pipe block, so each color is its own network.
+    // Pipes only connect to the exact same pipe block, so each color is its own network. Ender Linkers take any color.
     // A side disabled with the configurator, on this pipe or on the neighboring pipe, never connects.
     protected Side sideFor(Level level, BlockPos pos, Direction dir, Side current) {
         if (level.getBlockEntity(pos) instanceof PipeBlockEntity be && be.isDisabled(dir)) return Side.NONE;
@@ -135,6 +135,7 @@ public class PipeBlock extends Block implements EntityBlock {
         if (neighbor == this)
             return level.getBlockEntity(n) instanceof PipeBlockEntity other && other.isDisabled(dir.getOpposite()) ? Side.NONE : Side.PIPE;
         if (neighbor instanceof PipeBlock) return Side.NONE;
+        if (neighbor instanceof EnderLinkerBlock) return Side.PIPE;
         Direction side = dir.getOpposite();
         boolean handler = level.getCapability(Capabilities.Item.BLOCK, n, side) != null
                 || level.getCapability(Capabilities.Fluid.BLOCK, n, side) != null

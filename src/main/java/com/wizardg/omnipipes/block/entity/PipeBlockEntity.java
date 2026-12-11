@@ -2,6 +2,7 @@ package com.wizardg.omnipipes.block.entity;
 
 import com.wizardg.omnipipes.OmniPipes;
 import com.wizardg.omnipipes.block.ModBlockEntities;
+import com.wizardg.omnipipes.block.custom.EnderLinkerBlock;
 import com.wizardg.omnipipes.block.custom.PipeBlock;
 import com.wizardg.omnipipes.command.PipesCommand;
 import com.wizardg.omnipipes.compat.rifts.RiftEnergy;
@@ -10,6 +11,7 @@ import com.wizardg.omnipipes.item.ModItems;
 import com.wizardg.omnipipes.util.ModTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
@@ -139,7 +141,7 @@ public class PipeBlockEntity extends BlockEntity {
         return cachedTargets;
     }
 
-    private void invalidateNetwork() {
+    void invalidateNetwork() {
         if (network != null) network.valid = false;
     }
 
@@ -577,12 +579,15 @@ public class PipeBlockEntity extends BlockEntity {
         BlockPos src = pipe.worldPosition.relative(dir);
         int left = amount;
         if (pipe.getDistribution(dir) == Distribution.EVEN) {
-            // Equal shares (8 over 3 = 3, 3, 2). A share a target refuses is split among the ones after it,
-            // and the greedy pass below gives what's still left to anyone with room.
+            // Equal shares of what the source holds, up to the rate (8 over 3 = 3, 3, 2). A share a target refuses is
+            // split among the ones after it, and the greedy pass below gives what's still left to anyone with room.
             List<Target> open = targets.stream().filter(t -> !t.pos.equals(src)).toList();
-            for (int k = 0; k < open.size() && left > 0; k++) {
+            int pool = (int) Math.min(left, available(from, pipe.getFilter(dir, false)));
+            for (int k = 0; k < open.size() && pool > 0; k++) {
                 Target t = open.get(k);
-                left -= mover.move(from, t.pipe.neighbor(cap, t.dir), Math.ceilDiv(left, open.size() - k), t);
+                int done = mover.move(from, t.pipe.neighbor(cap, t.dir), Math.ceilDiv(pool, open.size() - k), t);
+                pool -= done;
+                left -= done;
             }
             if (left == amount) return 0;
         }
@@ -591,6 +596,16 @@ public class PipeBlockEntity extends BlockEntity {
             if (!t.pos.equals(src)) left -= mover.move(from, t.pipe.neighbor(cap, t.dir), left, t);
         }
         return amount - left;
+    }
+
+    // What the source can give, so a rate bigger than its contents still splits evenly. Other handlers count as unlimited.
+    private static long available(Object from, PipeFilter filter) {
+        if (from instanceof EnergyHandler energy) return energy.getAmountAsLong();
+        if (!(from instanceof ResourceHandler<?> handler)) return Long.MAX_VALUE;
+        long total = 0;
+        for (int i = 0; i < handler.size(); i++)
+            if (handler.getResource(i) instanceof RegisteredResource<?> r && !r.isEmpty() && filter.allows(r)) total += handler.getAmountAsLong(i);
+        return total;
     }
 
     // Cached per side and type, NeoForge clears it when that block changes.
@@ -709,7 +724,9 @@ public class PipeBlockEntity extends BlockEntity {
 
     public record Target(PipeBlockEntity pipe, Direction dir, BlockPos pos, int channel, PipeFilter filter) {}
 
-    // Every insert side in the network, closest first.
+    private record Node(Level level, BlockPos pos) {}
+
+    // Every insert side in the network, closest first. Ender Linkers can take it into other areas and dimensions.
     private List<Target> findTargets() {
         boolean fresh = network == null || !network.valid;
         if (fresh) {
@@ -717,11 +734,27 @@ public class PipeBlockEntity extends BlockEntity {
             PipesCommand.rebuilds++;
         }
         List<Target> out = new ArrayList<>();
-        Set<BlockPos> seen = new HashSet<>(List.of(worldPosition));
-        ArrayDeque<BlockPos> queue = new ArrayDeque<>(seen);
+        Set<GlobalPos> seen = new HashSet<>(List.of(GlobalPos.of(level.dimension(), worldPosition)));
+        ArrayDeque<Node> queue = new ArrayDeque<>(List.of(new Node(level, worldPosition)));
         while (!queue.isEmpty()) {
-            BlockPos p = queue.poll();
+            Node node = queue.poll();
+            Level level = node.level;
+            BlockPos p = node.pos;
             BlockState s = level.getBlockState(p);
+            // A linker continues into the pipes around it and around every linker it reaches.
+            if (s.getBlock() instanceof EnderLinkerBlock && level.getBlockEntity(p) instanceof EnderLinkerBlockEntity linker) {
+                for (EnderLinkerBlockEntity other : linker.linked()) {
+                    Level otherLevel = other.getLevel();
+                    for (Direction dir : Direction.values()) {
+                        BlockPos n = other.getBlockPos().relative(dir);
+                        if (otherLevel.isLoaded(n) && otherLevel.getBlockState(n).getBlock() instanceof PipeBlock
+                                && otherLevel.getBlockState(n).getValue(SIDES.get(dir.getOpposite())) == PipeBlock.Side.PIPE
+                                && seen.add(GlobalPos.of(otherLevel.dimension(), n)))
+                            queue.add(new Node(otherLevel, n));
+                    }
+                }
+                continue;
+            }
             if (!(s.getBlock() instanceof PipeBlock) || !(level.getBlockEntity(p) instanceof PipeBlockEntity be)) continue;
             if (fresh) {
                 be.network = network;
@@ -731,7 +764,7 @@ public class PipeBlockEntity extends BlockEntity {
                 PipeBlock.Side side = s.getValue(SIDES.get(dir));
                 BlockPos n = p.relative(dir);
                 if (side == PipeBlock.Side.PIPE) {
-                    if (level.isLoaded(n) && seen.add(n)) queue.add(n);
+                    if (level.isLoaded(n) && seen.add(GlobalPos.of(level.dimension(), n))) queue.add(new Node(level, n));
                 } else if (side.inserts() && be.isActive(dir)) {
                     out.add(new Target(be, dir, n, be.getInsertChannel(dir), be.getFilter(dir, true)));
                 }

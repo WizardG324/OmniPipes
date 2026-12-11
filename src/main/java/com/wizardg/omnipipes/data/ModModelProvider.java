@@ -2,6 +2,7 @@ package com.wizardg.omnipipes.data;
 
 import com.wizardg.omnipipes.OmniPipes;
 import com.wizardg.omnipipes.block.ModBlocks;
+import com.wizardg.omnipipes.block.custom.EnderLinkerBlock;
 import com.wizardg.omnipipes.block.custom.PipeBlock;
 import com.wizardg.omnipipes.block.custom.PipeBlock.Side;
 import com.wizardg.omnipipes.item.ModItems;
@@ -10,6 +11,7 @@ import net.minecraft.client.data.models.ItemModelGenerators;
 import net.minecraft.client.data.models.ModelProvider;
 import net.minecraft.client.data.models.blockstates.ConditionBuilder;
 import net.minecraft.client.data.models.blockstates.MultiPartGenerator;
+import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
 import net.minecraft.client.data.models.model.ItemModelUtils;
 import net.minecraft.client.data.models.model.ModelTemplates;
 import net.minecraft.client.data.models.model.TextureMapping;
@@ -65,9 +67,16 @@ public class ModModelProvider extends ModelProvider {
         Identifier dyedItem = pipeModels(blockModels, "_dyed", "cable_dyed");
 
         ModItems.TIER_UPGRADES.forEach(tier -> itemModels.generateFlatItem(tier.get(), ModelTemplates.FLAT_ITEM));
-        for (var upgrade : List.of(ModItems.CREATIVE_UPGRADE, ModItems.ITEM_UPGRADE, ModItems.FLUID_UPGRADE, ModItems.ENERGY_UPGRADE, ModItems.RIFT_UPGRADE, ModItems.TAG_FILTER))
+        for (var upgrade : List.of(ModItems.CREATIVE_UPGRADE, ModItems.ITEM_UPGRADE, ModItems.FLUID_UPGRADE, ModItems.ENERGY_UPGRADE, ModItems.RIFT_UPGRADE, ModItems.TAG_FILTER, ModItems.ENDER_CARD))
             itemModels.generateFlatItem(upgrade.get(), ModelTemplates.FLAT_ITEM);
         itemModels.generateFlatItem(ModItems.PIPE_CONFIGURATOR.get(), ModelTemplates.FLAT_HANDHELD_ITEM); // held like a tool
+
+        Block linker = ModBlocks.ENDER_LINKER.get();
+        Identifier unlinked = linkerModel(blockModels, "ender_linker", "ender_linker_top");
+        Identifier linked = linkerModel(blockModels, "ender_linker_linked", "ender_linker_top_linked");
+        blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(linker)
+                .with(createBooleanModelDispatch(EnderLinkerBlock.LINKED, plainVariant(linked), plainVariant(unlinked))));
+        blockModels.registerSimpleItemModel(linker, unlinked);
 
         pipeBlockState(blockModels, ModBlocks.PIPE.get(), "");
         itemModels.itemModelOutput.accept(ModBlocks.PIPE.get().asItem(), ItemModelUtils.plainModel(item));
@@ -207,6 +216,12 @@ public class ModModelProvider extends ModelProvider {
                 .face(Direction.WEST, f -> f.texture(PORT).uvs(16, 0, 0, 16))
                 .face(Direction.UP, f -> f.texture(PORT_V).uvs(0, 0, 16, 16))
                 .face(Direction.DOWN, f -> f.texture(PORT_V).uvs(0, 16, 16, 0));
+    }
+
+    private static Identifier linkerModel(BlockModelGenerators blockModels, String name, String top) {
+        TextureMapping textures = new TextureMapping().put(TextureSlot.SIDE, texture("ender_linker_side"))
+                .put(TextureSlot.BOTTOM, texture("ender_linker_bottom")).put(TextureSlot.TOP, texture(top));
+        return ModelTemplates.CUBE_BOTTOM_TOP.create(model(name), textures, blockModels.modelOutput);
     }
 
     private static Identifier model(String name) {

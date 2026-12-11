@@ -28,6 +28,13 @@ repositories {
     }
     maven { url = uri("https://maven.shedaniel.me") }
     maven { url = uri("https://maven.architectury.dev") }
+    // FTB Library for 26.1 isn't on curse maven under a known file id
+    maven {
+        url = uri("https://maven.ftb.dev/releases")
+        content {
+            includeGroup("dev.ftb.mods")
+        }
+    }
 }
 
 base {
@@ -99,6 +106,9 @@ dependencies {
     runtimeOnly("curse.maven:ltx-industries-1075456:${ltx_industries_file_id}")
     runtimeOnly("curse.maven:limacore-1075362:${limacore_file_id}")
     runtimeOnly("curse.maven:guideme-1173950:${guideme_file_id}") // LTX Industries crashes the client without it
+    //FTB Teams, Ender Cards also work for the owner's team
+    implementation("curse.maven:ftb-teams-forge-404468:${ftb_teams_file_id}")
+    runtimeOnly("dev.ftb.mods:ftb-library-neoforge:${ftb_library_version}")
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {

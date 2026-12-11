@@ -4,10 +4,12 @@ import com.wizardg.omnipipes.OmniPipes;
 import com.wizardg.omnipipes.block.ModBlocks;
 import com.wizardg.omnipipes.block.custom.PipeBlock;
 import com.wizardg.omnipipes.block.custom.PipeBlock.Side;
+import com.wizardg.omnipipes.block.entity.EnderLinkerBlockEntity;
 import com.wizardg.omnipipes.block.entity.PipeBlockEntity;
 import com.wizardg.omnipipes.block.entity.PipeBlockEntity.RedstoneMode;
 import com.wizardg.omnipipes.block.entity.PipeFilter;
 import com.wizardg.omnipipes.config.ServerConfig;
+import com.wizardg.omnipipes.item.EnderCardItem;
 import com.wizardg.omnipipes.item.ModDataComponents;
 import com.wizardg.omnipipes.item.ModItems;
 import com.wizardg.omnipipes.screen.PipeMenu;
@@ -149,6 +151,12 @@ public class ModGameTests {
     public static final DeferredHolder<Consumer<GameTestHelper>, Consumer<GameTestHelper>> DIAGNOSTICS =
             TEST_FUNCTIONS.register("diagnostics", () -> ModGameTests::diagnostics);
 
+    public static final DeferredHolder<Consumer<GameTestHelper>, Consumer<GameTestHelper>> ENDER_LINKER_BRIDGES =
+            TEST_FUNCTIONS.register("ender_linker_bridges", () -> ModGameTests::enderLinkerBridges);
+
+    public static final DeferredHolder<Consumer<GameTestHelper>, Consumer<GameTestHelper>> DISTRIBUTION_EVEN_HIGH_TIER =
+            TEST_FUNCTIONS.register("distribution_even_high_tier", () -> ModGameTests::distributionEvenHighTier);
+
     public static void registerTests(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(id("default"));
         TestData<Holder<TestEnvironmentDefinition<?>>> testData = new TestData<>(
@@ -171,6 +179,7 @@ public class ModGameTests {
         event.registerTest(id("distribution_furthest"), new FunctionGameTestInstance(DISTRIBUTION_FURTHEST.getKey(), testData));
         event.registerTest(id("distribution_round_robin"), new FunctionGameTestInstance(DISTRIBUTION_ROUND_ROBIN.getKey(), testData));
         event.registerTest(id("distribution_even"), new FunctionGameTestInstance(DISTRIBUTION_EVEN.getKey(), testData));
+        event.registerTest(id("distribution_even_high_tier"), new FunctionGameTestInstance(DISTRIBUTION_EVEN_HIGH_TIER.getKey(), testData));
         event.registerTest(id("speed_setting"), new FunctionGameTestInstance(SPEED_SETTING.getKey(), testData));
         event.registerTest(id("fluid_filter"), new FunctionGameTestInstance(FLUID_FILTER.getKey(), testData));
         event.registerTest(id("reload_keeps_working"), new FunctionGameTestInstance(RELOAD_KEEPS_WORKING.getKey(), testData));
@@ -189,6 +198,7 @@ public class ModGameTests {
         event.registerTest(id("small_slot_keeps_going"), new FunctionGameTestInstance(SMALL_SLOT_KEEPS_GOING.getKey(), testData));
         event.registerTest(id("empty_source_keeps_sleeping"), new FunctionGameTestInstance(EMPTY_SOURCE_KEEPS_SLEEPING.getKey(), testData));
         event.registerTest(id("diagnostics"), new FunctionGameTestInstance(DIAGNOSTICS.getKey(), testData));
+        event.registerTest(id("ender_linker_bridges"), new FunctionGameTestInstance(ENDER_LINKER_BRIDGES.getKey(), testData));
     }
 
     private static Identifier id(String name) {
@@ -209,6 +219,23 @@ public class ModGameTests {
 
     private static int diamonds(GameTestHelper helper, int x) {
         return helper.getBlockEntity(new BlockPos(x, 1, 2), BarrelBlockEntity.class).countItem(Items.DIAMOND);
+    }
+
+    // Two linkers on one frequency, with a gap between them, carry diamonds from a plain pipe to a red one.
+    private static void enderLinkerBridges(GameTestHelper helper) {
+        pipeRow(helper, Side.EXTRACT);
+        BlockPos source = new BlockPos(1, 1, 1), near = new BlockPos(2, 1, 1), far = new BlockPos(4, 1, 1), target = new BlockPos(5, 1, 1);
+        helper.setBlock(source, helper.getBlockState(source).setValue(PipeBlock.SIDES.get(Direction.EAST), Side.PIPE));
+        helper.setBlock(near, ModBlocks.ENDER_LINKER.get());
+        helper.setBlock(far, ModBlocks.ENDER_LINKER.get());
+        helper.setBlock(new BlockPos(5, 1, 2), Blocks.BARREL);
+        helper.setBlock(target, ModBlocks.COLORED_PIPES.get(DyeColor.RED).get().defaultBlockState()
+                .setValue(PipeBlock.SIDES.get(Direction.WEST), Side.PIPE).setValue(PipeBlock.SIDES.get(Direction.SOUTH), Side.INSERT));
+        ItemStack card = new ItemStack(ModItems.ENDER_CARD.get());
+        card.set(ModDataComponents.CARD_LINK, new EnderCardItem.CardLink(java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), "test"));
+        helper.getBlockEntity(near, EnderLinkerBlockEntity.class).setCard(card.copy());
+        helper.getBlockEntity(far, EnderLinkerBlockEntity.class).setCard(card.copy());
+        helper.succeedWhen(() -> helper.assertTrue(diamonds(helper, 5) == 5, "diamonds should cross the linked linkers"));
     }
 
     private static void extractToInsert(GameTestHelper helper) {
@@ -550,6 +577,19 @@ public class ModGameTests {
             int a = diamonds(helper, 2), b = diamonds(helper, 3), c = diamonds(helper, 4);
             helper.assertTrue(a + b + c == 8, "all 8 should move in one transfer");
             helper.assertTrue(Math.min(a, Math.min(b, c)) == 2 && Math.max(a, Math.max(b, c)) == 3, "split should be 3, 3, 2, got " + a + ", " + b + ", " + c);
+        });
+    }
+
+    // A rate bigger than the source's contents still splits what's there, not just the first target's share.
+    private static void distributionEvenHighTier(GameTestHelper helper) {
+        pipeRow(helper, Side.EXTRACT, Side.INSERT, Side.INSERT, Side.INSERT);
+        helper.getBlockEntity(new BlockPos(1, 1, 2), BarrelBlockEntity.class).setItem(0, new ItemStack(Items.DIAMOND, 9));
+        PipeBlockEntity be = helper.getBlockEntity(new BlockPos(1, 1, 1), PipeBlockEntity.class);
+        be.setDistribution(Direction.SOUTH, PipeBlockEntity.Distribution.EVEN);
+        be.upgrades.setItem(Direction.SOUTH.ordinal() * PipeBlockEntity.UPGRADES_PER_SIDE, new ItemStack(ModItems.TIER_UPGRADES.get(3).get()));
+        helper.succeedWhen(() -> {
+            int a = diamonds(helper, 2), b = diamonds(helper, 3), c = diamonds(helper, 4);
+            helper.assertTrue(a == 3 && b == 3 && c == 3, "split should be 3, 3, 3, got " + a + ", " + b + ", " + c);
         });
     }
 

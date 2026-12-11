@@ -1,8 +1,11 @@
 package com.wizardg.omnipipes.compat.jade;
 
 import com.wizardg.omnipipes.OmniPipes;
+import com.wizardg.omnipipes.block.custom.EnderLinkerBlock;
 import com.wizardg.omnipipes.block.custom.PipeBlock;
+import com.wizardg.omnipipes.block.entity.EnderLinkerBlockEntity;
 import com.wizardg.omnipipes.block.entity.PipeBlockEntity;
+import com.wizardg.omnipipes.item.EnderCardItem;
 import com.wizardg.omnipipes.item.ModItems;
 import com.wizardg.omnipipes.util.ModTags;
 import com.wizardg.omnipipes.util.ModFormat;
@@ -30,15 +33,18 @@ import java.util.List;
 @WailaPlugin
 public class ModJadePlugin implements IWailaPlugin {
     public static final Identifier PIPE = Identifier.fromNamespaceAndPath(OmniPipes.MODID, "pipe");
+    public static final Identifier ENDER_LINKER = Identifier.fromNamespaceAndPath(OmniPipes.MODID, "ender_linker");
 
     @Override
     public void register(IWailaCommonRegistration registration) {
         registration.registerBlockDataProvider(PipeDataProvider.INSTANCE, PipeBlockEntity.class);
+        registration.registerBlockDataProvider(LinkerDataProvider.INSTANCE, EnderLinkerBlockEntity.class);
     }
 
     @Override
     public void registerClient(IWailaClientRegistration registration) {
         registration.registerBlockComponent(PipeTooltipProvider.INSTANCE, PipeBlock.class);
+        registration.registerBlockComponent(LinkerTooltipProvider.INSTANCE, EnderLinkerBlock.class);
     }
 
     // Jade 26.1 needs the server and client halves as separate providers, they share the same uid.
@@ -65,6 +71,45 @@ public class ModJadePlugin implements IWailaPlugin {
         @Override
         public Identifier getUid() {
             return PIPE;
+        }
+    }
+
+    // The card's owner and how many other linkers it reaches.
+    public enum LinkerDataProvider implements IServerDataProvider<BlockAccessor> {
+        INSTANCE;
+
+        @Override
+        public void appendServerData(CompoundTag data, BlockAccessor accessor) {
+            if (!(accessor.getBlockEntity() instanceof EnderLinkerBlockEntity linker)) return;
+            EnderCardItem.CardLink link = EnderCardItem.link(linker.card());
+            if (link == null) return;
+            data.putString("owner", link.ownerName());
+            data.putInt("linked", linker.linked().size() - 1);
+        }
+
+        @Override
+        public Identifier getUid() {
+            return ENDER_LINKER;
+        }
+    }
+
+    public enum LinkerTooltipProvider implements IBlockComponentProvider {
+        INSTANCE;
+
+        @Override
+        public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
+            CompoundTag data = accessor.getServerData();
+            if (!data.contains("owner")) {
+                tooltip.add(Component.translatable("jade.omni_pipes.linker.empty"));
+                return;
+            }
+            tooltip.add(Component.translatable("jade.omni_pipes.linker.owner", data.getStringOr("owner", "")));
+            tooltip.add(Component.translatable("jade.omni_pipes.linker.linked", data.getIntOr("linked", 0)));
+        }
+
+        @Override
+        public Identifier getUid() {
+            return ENDER_LINKER;
         }
     }
 

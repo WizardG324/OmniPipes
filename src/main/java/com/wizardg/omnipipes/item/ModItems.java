@@ -27,6 +27,8 @@ public class ModItems {
     public static final DeferredItem<Item> ENERGY_UPGRADE = ITEMS.registerItem("energy_upgrade", UpgradeItem::new, p -> p.stacksTo(16));
     public static final DeferredItem<Item> RIFT_UPGRADE = ITEMS.registerItem("rift_upgrade", UpgradeItem::new, p -> p.stacksTo(16)); // BBL Rifts
 
+    public static final DeferredItem<EnderCardItem> ENDER_CARD = ITEMS.registerItem("ender_card", EnderCardItem::new, p -> p.stacksTo(16));
+
     public static final DeferredItem<PipeConfiguratorItem> PIPE_CONFIGURATOR = ITEMS.registerItem("pipe_configurator", PipeConfiguratorItem::new, p -> p.stacksTo(1));
 
     // Upgrades that do nothing in this game, hidden from the creative tab and recipe viewers. Reads the server config,

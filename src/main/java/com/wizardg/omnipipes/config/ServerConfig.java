@@ -12,6 +12,8 @@ public class ServerConfig {
     public static final ModConfigSpec.ConfigValue<Boolean> enablePipeOptimizations;
     public static final ModConfigSpec.ConfigValue<Integer> maxSleepTicks;
     public static final ModConfigSpec.ConfigValue<Boolean> requireItemUpgrade;
+    public static final ModConfigSpec.ConfigValue<Boolean> crossDimensionLinks;
+    public static final ModConfigSpec.ConfigValue<Integer> maxLinkDistance;
     public static final Rates base;
     public static final List<Rates> upgradeTiers = new ArrayList<>(); // index 0 = tier 1
     public static final ModConfigSpec.ConfigValue<Integer> riftBase;
@@ -38,6 +40,15 @@ public class ServerConfig {
                 .comment("Pipes only extract items from sides with an Item Upgrade, just like how fluids and energy need theirs.")
                 .define("requireItemUpgrade", false);
 
+        BUILDER.pop();
+
+        BUILDER.comment("Ender Linker settings").push("ender_linker");
+        crossDimensionLinks = BUILDER
+                .comment("Let Ender Linkers in different dimensions link.")
+                .define("crossDimensionLinks", true);
+        maxLinkDistance = BUILDER
+                .comment("Farthest apart, in blocks, two Ender Linkers in the same dimension can link. 0 means no limit.")
+                .defineInRange("maxLinkDistance", 0, 0, Integer.MAX_VALUE);
         BUILDER.pop();
 
         BUILDER.comment("Pipe transfer settings, sub sections override these for each upgrade").push("settings");

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "C": "#c:chests/wooden",
+    "N": "#c:ingots/netherite",
+    "P": "#c:ender_pearls"
+  },
+  "pattern": [
+    "CPC",
+    "PNP",
+    "CPC"
+  ],
+  "result": {
+    "id": "omni_pipes:ender_linker"
+  }
+}

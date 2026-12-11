@@ -21,6 +21,20 @@ public class ModLangProvider extends LanguageProvider {
         //Blocks
         add(ModBlocks.PIPE.get(), "Pipe");
         ModBlocks.COLORED_PIPES.forEach((color, pipe) -> add(pipe.get(), titleCase(color.getName()) + " Pipe"));
+        add(ModBlocks.ENDER_LINKER.get(), "Ender Linker");
+
+        //Ender Linker
+        add(ModItems.ENDER_CARD.get(), "Ender Card");
+        add("tooltip.omni_pipes.ender_card.blank", "Blank, gets a frequency when first put in an Ender Linker");
+        add("tooltip.omni_pipes.ender_card.copy_hint", "Craft with a set card to copy its frequency");
+        add("tooltip.omni_pipes.ender_card.frequency", "Frequency: %s");
+        add("tooltip.omni_pipes.ender_card.owner", "Owner: %s");
+        add("message.omni_pipes.ender_linker.full", "This linker already has a card, sneak + right-click with an empty hand to take it out");
+        add("message.omni_pipes.ender_linker.not_owner", "This card belongs to %s");
+        add("config.jade.plugin_omni_pipes.ender_linker", "Ender Linker");
+        add("jade.omni_pipes.linker.empty", "No card");
+        add("jade.omni_pipes.linker.owner", "Owner: %s");
+        add("jade.omni_pipes.linker.linked", "Linked to %s other linkers");
 
         //Upgrades
         for (int t = 0; t < ModItems.TIER_UPGRADES.size(); t++) add(ModItems.TIER_UPGRADES.get(t).get(), "Tier " + (t + 1) + " Upgrade");

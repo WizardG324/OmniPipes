@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "bottom": "omni_pipes:block/ender_linker_bottom",
+    "side": "omni_pipes:block/ender_linker_side",
+    "top": "omni_pipes:block/ender_linker_top_linked"
+  }
+}

@@ -12,6 +12,7 @@ import com.wizardg.omnipipes.gametest.ModGameTests;
 import com.wizardg.omnipipes.item.ModCreativeTab;
 import com.wizardg.omnipipes.item.ModDataComponents;
 import com.wizardg.omnipipes.item.ModItems;
+import com.wizardg.omnipipes.item.ModRecipes;
 import com.wizardg.omnipipes.networking.SetFilterAmountPayload;
 import com.wizardg.omnipipes.networking.SetFilterPayload;
 import com.wizardg.omnipipes.networking.SetTagFilterPayload;
@@ -38,12 +39,14 @@ public class OmniPipes {
 
     public static final boolean POWAH_LOADED = ModList.get().isLoaded("powah");
     public static final boolean RIFTS_LOADED = ModList.get().isLoaded("rifts");
+    public static final boolean FTB_TEAMS_LOADED = ModList.get().isLoaded("ftbteams");
 
     public OmniPipes(IEventBus modEventBus, ModContainer modContainer) {
         ModBlocks.BLOCKS.register(modEventBus);
         ModBlockEntities.BLOCK_ENTITIES.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
         ModDataComponents.COMPONENTS.register(modEventBus);
+        ModRecipes.SERIALIZERS.register(modEventBus);
         ModCreativeTab.CREATIVE_MODE_TABS.register(modEventBus);
         ModMenuTypes.MENUS.register(modEventBus);
         ModGameTests.TEST_FUNCTIONS.register(modEventBus);
