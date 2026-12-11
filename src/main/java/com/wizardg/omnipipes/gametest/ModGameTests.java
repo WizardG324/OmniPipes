@@ -428,6 +428,20 @@ public class ModGameTests {
         });
     }
 
+    // A rate bigger than the source's contents still splits what's there, not just the first target's share.
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void distributionEvenHighTier(GameTestHelper helper) {
+        pipeRow(helper, Side.EXTRACT, Side.INSERT, Side.INSERT, Side.INSERT);
+        helper.<BarrelBlockEntity>getBlockEntity(new BlockPos(1, 1, 2)).setItem(0, new ItemStack(Items.DIAMOND, 9));
+        PipeBlockEntity be = helper.getBlockEntity(new BlockPos(1, 1, 1));
+        be.setDistribution(Direction.SOUTH, PipeBlockEntity.Distribution.EVEN);
+        be.upgrades.setItem(Direction.SOUTH.ordinal() * PipeBlockEntity.UPGRADES_PER_SIDE, new ItemStack(ModItems.TIER_UPGRADES.get(3).get()));
+        helper.succeedWhen(() -> {
+            int a = diamonds(helper, 2), b = diamonds(helper, 3), c = diamonds(helper, 4);
+            helper.assertTrue(a == 3 && b == 3 && c == 3, "split should be 3, 3, 3, got " + a + ", " + b + ", " + c);
+        });
+    }
+
     // Two linkers on one frequency, with a gap between them, carry diamonds from a plain pipe to a red one.
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void enderLinkerBridges(GameTestHelper helper) {

@@ -3,9 +3,10 @@
 - Added Ender Cards. A blank card gets a random frequency when first put in a linker, craft a set card with blank cards to copy it
 - Ender Cards can be used by their owner, and with FTB Teams installed, the owner's team
 - Added PneumaticCraft compat to transfer pressure once a second, with the Basic, Advanced and Reinforced Pressure Upgrades(5, 10 and 20 bar)
-- Pressure is split evenly between targets, only flows from high to low, and never goes past the upgrade's pressure limit
+- Pressure is split evenly between targets, only flows from high to low, and never goes past a target's danger pressure
 - Added pressure filtering on insert filters, right-click a filter slot with a pressure upgrade, gauge or tube to set a max pressure
 - Fixed pipes not extracting from Create's Hose Pulley, and other blocks that only show their fluid when drained
+- Fixed Split Evenly giving everything to the first target when the source held less than the upgrade's transfer rate
 
 ## v2.0
 - GUI overhaul

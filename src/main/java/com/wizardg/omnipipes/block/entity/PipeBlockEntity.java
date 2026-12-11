@@ -598,12 +598,15 @@ public class PipeBlockEntity extends BlockEntity {
         BlockPos src = pipe.worldPosition.relative(dir);
         int left = amount;
         if (pipe.getDistribution(dir) == Distribution.EVEN) {
-            // Equal shares (8 over 3 = 3, 3, 2). A share a target refuses is split among the ones after it,
-            // and the greedy pass below gives what's still left to anyone with room.
+            // Equal shares of what the source holds, up to the rate (8 over 3 = 3, 3, 2). A share a target refuses is
+            // split among the ones after it, and the greedy pass below gives what's still left to anyone with room.
             List<Target> open = targets.stream().filter(t -> !t.pos.equals(src)).toList();
-            for (int k = 0; k < open.size() && left > 0; k++) {
+            int pool = (int) Math.min(left, available(from, pipe.getFilter(dir, false)));
+            for (int k = 0; k < open.size() && pool > 0; k++) {
                 Target t = open.get(k);
-                left -= mover.move(from, t.pipe.neighbor(cap, t.dir), Math.ceilDiv(left, open.size() - k), t);
+                int done = mover.move(from, t.pipe.neighbor(cap, t.dir), Math.ceilDiv(pool, open.size() - k), t);
+                pool -= done;
+                left -= done;
             }
             if (left == amount) return 0;
         }
@@ -701,6 +704,23 @@ public class PipeBlockEntity extends BlockEntity {
             moved += done;
         }
         return moved;
+    }
+
+    // What the source can give, so a rate bigger than its contents still splits evenly. Other handlers count as unlimited.
+    private static long available(Object from, PipeFilter filter) {
+        long total = 0;
+        if (from instanceof IItemHandler items) {
+            for (int i = 0; i < items.getSlots(); i++)
+                if (!items.getStackInSlot(i).isEmpty() && filter.allows(items.getStackInSlot(i))) total += items.getStackInSlot(i).getCount();
+        } else if (from instanceof IFluidHandler fluids) {
+            for (FluidStack fluid : fluidsIn(fluids))
+                if (filter.allows(fluid)) total += fluid.getAmount();
+        } else if (from instanceof IEnergyStorage energy) {
+            total = energy.getEnergyStored();
+        } else {
+            total = Long.MAX_VALUE;
+        }
+        return total;
     }
 
     // What a handler offers. Some, like Create's Hose Pulley, only show their fluid once drained, so an empty one gets a simulated drain.
