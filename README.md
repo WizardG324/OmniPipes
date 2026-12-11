@@ -12,15 +12,16 @@ This mod aims to add a one pipe solution to transferring just about anything.
 *   Transfer Items, Fluids, Energy, or multiple types with upgrades (transfers items by default)
 *   Filtering on both insertion and extraction, with either Blacklist or Whitelist
 *   NBT/Component matching on both filtering modes
-*   Fluid filtering by right-clicking a bucket, or a tank containing the fluid you wish to filter, into a filter slot
+*   Content filtering by right-clicking a bucket, tank, or battery into a filter slot, to filter the fluid or energy inside (plus chemicals, source, and pressure on 1.21.1)
 *   A tag filter item, to allow filtering for any tag
 *   A tool capable of disabling and enabling connections, as well as copy & pasting settings
 *   Full Redstone control: Disabled/Low signal/High signal/Off
-*   Different distribution modes: Closest/Furthest/Round-Robin/Random
+*   Different distribution modes: Closest/Furthest/Round-Robin/Random/Split Evenly
 *   Tier upgrades to improve extracting pipes: Tier 1-4 and a Creative Upgrade
 *   Resource upgrades to allow extracting multiple types from the same connection
 *   Inserting and Extracting on 16 different colored channels
 *   16 different color variants of the default pipe
+*   An Ender Linker that joins pipe networks on the same Ender Card frequency, across any distance and dimension (configurable)
 *   The ability to keep a set amount stocked in a block, or cap how much is extracted at a time
 *   Fine tunable extract speed in the GUI
 *   The ability to change the default settings for the pipes, as well as the upgrades in the server config
@@ -31,10 +32,12 @@ This mod aims to add a one pipe solution to transferring just about anything.
 
 *   Jade (shows the mode, the channel colors, what's being transferred, and speed/amounts)
 *   JEI/EMI/REI (shows recipes in the mod's recipe browser plus dragging items and fluids to filters)
-*   BBL-Rifts (26.1.2 - adds a upgrade to allow transferring of rift energy)
-*   Powah (26.1.2/1.21.1 - allows energizing orbs to connect to pipes)
+*   BBL-Rifts (26.1.2 - adds an upgrade to allow transferring of rift energy)
+*   Powah (26.1.2/1.21.1 - allows energizing rods to be placed on pipes)
 *   Mekanism (1.21.1 - adds 2 upgrades, 1 to allow transferring chemicals, and another for heat)
 *   Ars Nouveau (1.21.1 - adds an upgrade that allows transferring of source)
+*   PneumaticCraft: Repressurized (1.21.1 - adds 3 pressure upgrades and pressure filtering)
+*   FTB Teams (lets the owner's team use their Ender Cards)
 *   Suggest different mods that handle their own resource, and I'll take a look
 
 ## Known Issues
