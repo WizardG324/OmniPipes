@@ -4,10 +4,12 @@ import com.wizardg.omnipipes.OmniPipes;
 import com.wizardg.omnipipes.block.ModBlocks;
 import com.wizardg.omnipipes.block.custom.PipeBlock;
 import com.wizardg.omnipipes.block.custom.PipeBlock.Side;
+import com.wizardg.omnipipes.block.entity.EnderLinkerBlockEntity;
 import com.wizardg.omnipipes.block.entity.PipeBlockEntity;
 import com.wizardg.omnipipes.block.entity.PipeFilter;
 import com.wizardg.omnipipes.block.entity.PipeBlockEntity.RedstoneMode;
 import com.wizardg.omnipipes.config.ServerConfig;
+import com.wizardg.omnipipes.item.EnderCardItem;
 import com.wizardg.omnipipes.item.ModDataComponents;
 import com.wizardg.omnipipes.item.ModItems;
 import com.wizardg.omnipipes.screen.PipeMenu;
@@ -25,7 +27,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
-import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -424,6 +425,67 @@ public class ModGameTests {
             int a = diamonds(helper, 2), b = diamonds(helper, 3), c = diamonds(helper, 4);
             helper.assertTrue(a + b + c == 8, "all 8 should move in one transfer");
             helper.assertTrue(Math.min(a, Math.min(b, c)) == 2 && Math.max(a, Math.max(b, c)) == 3, "split should be 3, 3, 2, got " + a + ", " + b + ", " + c);
+        });
+    }
+
+    // Two linkers on one frequency, with a gap between them, carry diamonds from a plain pipe to a red one.
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void enderLinkerBridges(GameTestHelper helper) {
+        pipeRow(helper, Side.EXTRACT);
+        BlockPos source = new BlockPos(1, 1, 1), near = new BlockPos(2, 1, 1), far = new BlockPos(4, 1, 1), target = new BlockPos(5, 1, 1);
+        helper.setBlock(source, helper.getBlockState(source).setValue(PipeBlock.SIDES.get(Direction.EAST), Side.PIPE));
+        helper.setBlock(near, ModBlocks.ENDER_LINKER.get());
+        helper.setBlock(far, ModBlocks.ENDER_LINKER.get());
+        helper.setBlock(new BlockPos(5, 1, 2), Blocks.BARREL);
+        helper.setBlock(target, ModBlocks.COLORED_PIPES.get(DyeColor.RED).get().defaultBlockState()
+                .setValue(PipeBlock.SIDES.get(Direction.WEST), Side.PIPE).setValue(PipeBlock.SIDES.get(Direction.SOUTH), Side.INSERT));
+        ItemStack card = new ItemStack(ModItems.ENDER_CARD.get());
+        card.set(ModDataComponents.CARD_LINK, new EnderCardItem.CardLink(java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), "test"));
+        helper.<EnderLinkerBlockEntity>getBlockEntity(near).setCard(card.copy());
+        helper.<EnderLinkerBlockEntity>getBlockEntity(far).setCard(card.copy());
+        helper.succeedWhen(() -> helper.assertTrue(diamonds(helper, 5) == 5, "diamonds should cross the linked linkers"));
+    }
+
+    // A basic pressure upgrade splits 4 bar evenly, like PneumaticCraft's tubes: all three compressors settle at 4/3 bar.
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void pressureEvensOut(GameTestHelper helper) {
+        pipeRow(helper, Side.EXTRACT, Side.INSERT, Side.INSERT);
+        var compressor = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(ResourceLocation.parse("pneumaticcraft:air_compressor"));
+        for (int x = 1; x <= 3; x++) helper.setBlock(new BlockPos(x, 1, 2), compressor);
+        helper.<PipeBlockEntity>getBlockEntity(new BlockPos(1, 1, 1)).upgrades.setItem(Direction.SOUTH.ordinal() * PipeBlockEntity.UPGRADES_PER_SIDE + 1,
+                new ItemStack(ModItems.BASIC_PRESSURE_UPGRADE.get()));
+        var level = helper.getLevel();
+        var air = new java.util.ArrayList<me.desht.pneumaticcraft.api.tileentity.IAirHandlerMachine>();
+        for (int x = 1; x <= 3; x++) air.add(level.getCapability(me.desht.pneumaticcraft.api.PNCCapabilities.AIR_HANDLER_MACHINE, helper.absolutePos(new BlockPos(x, 1, 2)), Direction.NORTH));
+        air.getFirst().setPressure(4);
+        helper.onEachTick(() -> helper.assertTrue(Math.abs(air.get(1).getPressure() - air.get(2).getPressure()) < 0.02f,
+                "targets should fill evenly, got " + air.get(1).getPressure() + " and " + air.get(2).getPressure()));
+        helper.succeedWhen(() -> air.forEach(a -> helper.assertTrue(Math.abs(a.getPressure() - 4 / 3f) < 0.05f,
+                "all should settle at 1.33 bar, got " + a.getPressure())));
+    }
+
+    // An insert filter capped at 1.5 bar stops a reinforced upgrade there, even though 4 bar would even out at 2.
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void pressureFilterCaps(GameTestHelper helper) {
+        pipeRow(helper, Side.EXTRACT, Side.NONE, Side.INSERT);
+        var compressor = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(ResourceLocation.parse("pneumaticcraft:air_compressor"));
+        BlockPos from = new BlockPos(1, 1, 2), to = new BlockPos(3, 1, 2);
+        helper.setBlock(from, compressor);
+        helper.setBlock(to, compressor);
+        helper.<PipeBlockEntity>getBlockEntity(new BlockPos(1, 1, 1)).upgrades.setItem(Direction.SOUTH.ordinal() * PipeBlockEntity.UPGRADES_PER_SIDE + 1,
+                new ItemStack(ModItems.REINFORCED_PRESSURE_UPGRADE.get()));
+        PipeFilter filter = helper.<PipeBlockEntity>getBlockEntity(new BlockPos(3, 1, 1)).getFilter(Direction.SOUTH, true);
+        filter.set(0, PipeFilter.contentsOf(new ItemStack(ModItems.BASIC_PRESSURE_UPGRADE.get())));
+        filter.toggleWhitelist();
+        filter.setAmount(0, 15);
+        var level = helper.getLevel();
+        var source = level.getCapability(me.desht.pneumaticcraft.api.PNCCapabilities.AIR_HANDLER_MACHINE, helper.absolutePos(from), Direction.NORTH);
+        var target = level.getCapability(me.desht.pneumaticcraft.api.PNCCapabilities.AIR_HANDLER_MACHINE, helper.absolutePos(to), Direction.NORTH);
+        source.setPressure(4);
+        helper.onEachTick(() -> helper.assertTrue(target.getPressure() <= 1.51f, "target went past the filter's 1.5 bar: " + target.getPressure()));
+        helper.runAfterDelay(100, () -> {
+            helper.assertTrue(Math.abs(target.getPressure() - 1.5f) < 0.05f, "target should sit at 1.5 bar, got " + target.getPressure());
+            helper.succeed();
         });
     }
 

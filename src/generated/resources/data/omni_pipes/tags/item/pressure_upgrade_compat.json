@@ -1,0 +1,7 @@
+{
+  "values": [
+    "omni_pipes:basic_pressure_upgrade",
+    "omni_pipes:advanced_pressure_upgrade",
+    "omni_pipes:reinforced_pressure_upgrade"
+  ]
+}

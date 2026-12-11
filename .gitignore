@@ -11,6 +11,8 @@ out/
 !**/src/**/out/
 
 .run/
+run-client2/
+run-server/
 
 .apt_generated
 .classpath

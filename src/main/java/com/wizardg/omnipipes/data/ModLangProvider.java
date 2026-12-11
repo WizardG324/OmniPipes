@@ -21,6 +21,20 @@ public class ModLangProvider extends LanguageProvider {
         //Blocks
         add(ModBlocks.PIPE.get(), "Pipe");
         ModBlocks.COLORED_PIPES.forEach((color, pipe) -> add(pipe.get(), titleCase(color.getName()) + " Pipe"));
+        add(ModBlocks.ENDER_LINKER.get(), "Ender Linker");
+
+        //Ender Linker
+        add(ModItems.ENDER_CARD.get(), "Ender Card");
+        add("tooltip.omni_pipes.ender_card.blank", "Blank, gets a frequency when first put in an Ender Linker");
+        add("tooltip.omni_pipes.ender_card.copy_hint", "Craft with a set card to copy its frequency");
+        add("tooltip.omni_pipes.ender_card.frequency", "Frequency: %s");
+        add("tooltip.omni_pipes.ender_card.owner", "Owner: %s");
+        add("message.omni_pipes.ender_linker.full", "This linker already has a card, sneak + right-click with an empty hand to take it out");
+        add("message.omni_pipes.ender_linker.not_owner", "This card belongs to %s");
+        add("config.jade.plugin_omni_pipes.ender_linker", "Ender Linker");
+        add("jade.omni_pipes.linker.empty", "No card");
+        add("jade.omni_pipes.linker.owner", "Owner: %s");
+        add("jade.omni_pipes.linker.linked", "Linked to %s other linkers");
 
         //Upgrades
         for (int t = 0; t < ModItems.TIER_UPGRADES.size(); t++) add(ModItems.TIER_UPGRADES.get(t).get(), "Tier " + (t + 1) + " Upgrade");
@@ -30,6 +44,9 @@ public class ModLangProvider extends LanguageProvider {
         add(ModItems.CHEMICAL_UPGRADE.get(), "Chemical Upgrade");
         add(ModItems.HEAT_UPGRADE.get(), "Heat Upgrade");
         add(ModItems.SOURCE_UPGRADE.get(), "Source Upgrade");
+        add(ModItems.BASIC_PRESSURE_UPGRADE.get(), "Basic Pressure Upgrade");
+        add(ModItems.ADVANCED_PRESSURE_UPGRADE.get(), "Advanced Pressure Upgrade");
+        add(ModItems.REINFORCED_PRESSURE_UPGRADE.get(), "Reinforced Pressure Upgrade");
 
         //Jade
         add("config.jade.plugin_omni_pipes.pipe", "Pipe Connection");
@@ -43,6 +60,8 @@ public class ModLangProvider extends LanguageProvider {
         add("jade.omni_pipes.type.energy", "Energy");
         add("jade.omni_pipes.type.chemicals", "Chemicals");
         add("jade.omni_pipes.type.heat", "Heat");
+        add("jade.omni_pipes.type.pressure", "Pressure");
+        add("jade.omni_pipes.pressure", "%s bar/s");
         add("jade.omni_pipes.everything", "Everything");
         add("jade.omni_pipes.stats", "Stats: %st / %s");
         add("jade.omni_pipes.fluid", "%sB");
@@ -146,6 +165,10 @@ public class ModLangProvider extends LanguageProvider {
         add("screen.omni_pipes.components.match.tooltip", "Items must match exactly, including enchantments, names and other data");
         add("screen.omni_pipes.components.ignore", "Ignore Components");
         add("screen.omni_pipes.components.ignore.tooltip", "Only the item type has to match");
+        add("screen.omni_pipes.click.left", "Left Click: Filter for %s");
+        add("screen.omni_pipes.click.right", "Right Click: Filter for %s");
+        add("screen.omni_pipes.click.remove", "Right Click: Remove");
+        add("screen.omni_pipes.pressure", "Pressure");
         add("screen.omni_pipes.filter_slot.tooltip", "Click with an item to filter it, right click to filter contents like fluids, chemicals, etc.");
         add("screen.omni_pipes.amount.none", "No amount set, moves any number");
         add("screen.omni_pipes.amount.extract", "Moves up to %s at a time");
@@ -195,6 +218,7 @@ public class ModLangProvider extends LanguageProvider {
         add("tooltip.omni_pipes.upgrade.fluid_upgrade", "Lets a pipe connection extract fluids");
         add("tooltip.omni_pipes.upgrade.energy_upgrade", "Lets a pipe connection extract energy");
         add("tooltip.omni_pipes.upgrade.chemical_upgrade", "Lets a pipe connection extract Mekanism chemicals");
+        add("tooltip.omni_pipes.upgrade.pressure_upgrade", "Lets a pipe connection move PneumaticCraft pressure, raising each target up to %s bar per second");
         add("tooltip.omni_pipes.upgrade.heat_upgrade", "Lets a pipe connection move Mekanism heat, transfers instantly");
         add("tooltip.omni_pipes.chemical_amount", "Chemicals per transfer: %sB");
         add("tooltip.omni_pipes.upgrade.source_upgrade", "Lets a pipe connection extract Ars Nouveau source");
@@ -210,6 +234,9 @@ public class ModLangProvider extends LanguageProvider {
         add("screen.omni_pipes.unit.chemical", "%s mB");
         add("screen.omni_pipes.unit.source", "%s Source");
         add("screen.omni_pipes.unit.energy", "%s FE");
+        add("screen.omni_pipes.unit.pressure", "%s bar");
+        add("screen.omni_pipes.amount.pressure", "Filters pressure, right-click an insert filter slot with a Pressure Upgrade, Pressure Gauge or pressure tube to add it");
+        add("screen.omni_pipes.amount.pressure.extract", "Ignored, pressure only filters on insert");
         add("screen.omni_pipes.amount.box", "Amount");
         add("screen.omni_pipes.amount.hint", "Scroll to change the amount (shift: by 10), middle click to type it, right click to remove");
     }

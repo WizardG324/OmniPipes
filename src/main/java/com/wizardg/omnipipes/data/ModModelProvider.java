@@ -2,7 +2,7 @@ package com.wizardg.omnipipes.data;
 
 import com.wizardg.omnipipes.OmniPipes;
 import com.wizardg.omnipipes.block.ModBlocks;
-import com.wizardg.omnipipes.block.custom.PipeBlock;
+import com.wizardg.omnipipes.block.custom.EnderLinkerBlock;
 import com.wizardg.omnipipes.block.custom.PipeBlock.Side;
 import com.wizardg.omnipipes.item.ModItems;
 import net.minecraft.core.Direction;
@@ -31,10 +31,17 @@ public class ModModelProvider extends BlockStateProvider {
 
         ModItems.TIER_UPGRADES.forEach(tier -> itemModels().basicItem(tier.get()));
         for (var upgrade : List.of(ModItems.CREATIVE_UPGRADE, ModItems.FLUID_UPGRADE, ModItems.ENERGY_UPGRADE,
-                ModItems.CHEMICAL_UPGRADE, ModItems.HEAT_UPGRADE, ModItems.SOURCE_UPGRADE, ModItems.TAG_FILTER))
+                ModItems.CHEMICAL_UPGRADE, ModItems.HEAT_UPGRADE, ModItems.SOURCE_UPGRADE, ModItems.TAG_FILTER, ModItems.ENDER_CARD))
             itemModels().basicItem(upgrade.get());
+        ModItems.PRESSURE_UPGRADES.forEach(upgrade -> itemModels().basicItem(upgrade.get()));
         itemModels().withExistingParent(ModItems.PIPE_CONFIGURATOR.getId().getPath(), mcLoc("item/handheld")) // held like a tool
                 .texture("layer0", modLoc("item/pipe_configurator"));
+
+        ModelFile linker = models().cubeBottomTop("ender_linker", modLoc("block/ender_linker_side"), modLoc("block/ender_linker_bottom"), modLoc("block/ender_linker_top"));
+        ModelFile linked = models().cubeBottomTop("ender_linker_linked", modLoc("block/ender_linker_side"), modLoc("block/ender_linker_bottom"), modLoc("block/ender_linker_top_linked"));
+        getVariantBuilder(ModBlocks.ENDER_LINKER.get()).forAllStates(state ->
+                ConfiguredModel.builder().modelFile(state.getValue(EnderLinkerBlock.LINKED) ? linked : linker).build());
+        simpleBlockItem(ModBlocks.ENDER_LINKER.get(), linker);
 
         ModelFile pipe = combinedModel("", "cable");
         ModelFile dyedPipe = combinedModel("_dyed", "cable_dyed");

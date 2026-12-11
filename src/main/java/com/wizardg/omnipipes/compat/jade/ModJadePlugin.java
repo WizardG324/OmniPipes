@@ -1,8 +1,12 @@
 package com.wizardg.omnipipes.compat.jade;
 
 import com.wizardg.omnipipes.OmniPipes;
+import com.wizardg.omnipipes.block.custom.EnderLinkerBlock;
 import com.wizardg.omnipipes.block.custom.PipeBlock;
+import com.wizardg.omnipipes.block.entity.EnderLinkerBlockEntity;
+import com.wizardg.omnipipes.item.EnderCardItem;
 import com.wizardg.omnipipes.block.entity.PipeBlockEntity;
+import com.wizardg.omnipipes.compat.pneumaticcraft.PneumaticCompat;
 import com.wizardg.omnipipes.util.ModFormat;
 import com.wizardg.omnipipes.util.ModTags;
 import net.minecraft.core.Direction;
@@ -29,15 +33,18 @@ import java.util.List;
 @WailaPlugin
 public class ModJadePlugin implements IWailaPlugin {
     public static final ResourceLocation PIPE = ResourceLocation.fromNamespaceAndPath(OmniPipes.MODID, "pipe");
+    public static final ResourceLocation ENDER_LINKER = ResourceLocation.fromNamespaceAndPath(OmniPipes.MODID, "ender_linker");
 
     @Override
     public void register(IWailaCommonRegistration registration) {
         registration.registerBlockDataProvider(PipeDataProvider.INSTANCE, PipeBlockEntity.class);
+        registration.registerBlockDataProvider(LinkerDataProvider.INSTANCE, EnderLinkerBlockEntity.class);
     }
 
     @Override
     public void registerClient(IWailaClientRegistration registration) {
         registration.registerBlockComponent(PipeTooltipProvider.INSTANCE, PipeBlock.class);
+        registration.registerBlockComponent(LinkerTooltipProvider.INSTANCE, EnderLinkerBlock.class);
     }
 
     // The server and client halves are separate providers that share the same uid.
@@ -58,6 +65,7 @@ public class ModJadePlugin implements IWailaPlugin {
             data.putInt("energy", be.movesType(dir, ModTags.Items.ENERGY_UPGRADE_COMPAT) ? rates.energy() : -1);
             data.putInt("chemical", OmniPipes.MEKANISM_LOADED && be.movesType(dir, ModTags.Items.CHEMICAL_UPGRADE_COMPAT) ? rates.chemical() : -1);
             data.putBoolean("heat", OmniPipes.MEKANISM_LOADED && be.movesType(dir, ModTags.Items.HEAT_UPGRADE_COMPAT));
+            data.putDouble("pressure", OmniPipes.PNEUMATICCRAFT_LOADED ? PneumaticCompat.bar(be, dir) : 0);
             data.putInt("source", OmniPipes.ARS_NOUVEAU_LOADED && be.movesType(dir, ModTags.Items.SOURCE_UPGRADE_COMPAT) ? rates.source() : -1);
             data.putInt("insert_channel", be.getInsertChannel(dir));
             data.putInt("extract_channel", be.getExtractChannel(dir));
@@ -66,6 +74,46 @@ public class ModJadePlugin implements IWailaPlugin {
         @Override
         public ResourceLocation getUid() {
             return PIPE;
+        }
+    }
+
+    // The card's owner and how many other linkers it reaches.
+    public enum LinkerDataProvider implements IServerDataProvider<BlockAccessor> {
+        INSTANCE;
+
+        @Override
+        public void appendServerData(CompoundTag data, BlockAccessor accessor) {
+            if (!(accessor.getBlockEntity() instanceof EnderLinkerBlockEntity linker)) return;
+            EnderCardItem.CardLink link = EnderCardItem.link(linker.card());
+            if (link == null) return;
+            data.putString("owner", link.ownerName());
+            data.putInt("linked", linker.linked().size() - 1);
+        }
+
+        @Override
+        public ResourceLocation getUid() {
+            return ENDER_LINKER;
+        }
+    }
+
+    public enum LinkerTooltipProvider implements IBlockComponentProvider {
+        INSTANCE;
+
+        @Override
+        public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
+            CompoundTag data = accessor.getServerData();
+            if (!data.contains("owner")) {
+                tooltip.add(Component.translatable("jade.omni_pipes.linker.empty"));
+                return;
+            }
+
+            tooltip.add(Component.translatable("jade.omni_pipes.linker.owner", data.getString("owner")));
+            tooltip.add(Component.translatable("jade.omni_pipes.linker.linked", data.getInt("linked")));
+        }
+
+        @Override
+        public ResourceLocation getUid() {
+            return ENDER_LINKER;
         }
     }
 
@@ -122,6 +170,12 @@ public class ModJadePlugin implements IWailaPlugin {
             if (source >= 0) {
                 types.add(Component.translatable("jade.omni_pipes.type.source"));
                 amounts.add(Component.literal(ModFormat.compact(source)));
+            }
+            double pressure = data.getDouble("pressure");
+            if (pressure > 0) {
+                types.add(Component.translatable("jade.omni_pipes.type.pressure"));
+                amounts.add(pressure == Double.MAX_VALUE ? Component.translatable("jade.omni_pipes.instant") // creative
+                        : Component.translatable("jade.omni_pipes.pressure", ModFormat.decimal(pressure)));
             }
             tooltip.add(Component.translatable("jade.omni_pipes.transferring", join(types)));
             tooltip.add(Component.translatable("jade.omni_pipes.stats", speed, join(amounts)));

@@ -1,5 +1,6 @@
 package com.wizardg.omnipipes;
 
+import com.wizardg.omnipipes.compat.pneumaticcraft.PneumaticCompat;
 import com.wizardg.omnipipes.config.ClientConfig;
 import com.wizardg.omnipipes.config.ServerConfig;
 import org.slf4j.Logger;
@@ -13,6 +14,7 @@ import com.wizardg.omnipipes.gametest.ModGameTests;
 import com.wizardg.omnipipes.item.ModCreativeTab;
 import com.wizardg.omnipipes.item.ModDataComponents;
 import com.wizardg.omnipipes.item.ModItems;
+import com.wizardg.omnipipes.item.ModRecipes;
 import com.wizardg.omnipipes.networking.SetFilterAmountPayload;
 import com.wizardg.omnipipes.networking.SetFilterPayload;
 import com.wizardg.omnipipes.networking.SetTagFilterPayload;
@@ -30,7 +32,6 @@ import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 
-import java.util.List;
 
 @Mod(OmniPipes.MODID)
 public class OmniPipes {
@@ -39,15 +40,19 @@ public class OmniPipes {
     public static final boolean POWAH_LOADED = ModList.get().isLoaded("powah");
     public static final boolean MEKANISM_LOADED = ModList.get().isLoaded("mekanism");
     public static final boolean ARS_NOUVEAU_LOADED = ModList.get().isLoaded("ars_nouveau");
+    public static final boolean PNEUMATICCRAFT_LOADED = ModList.get().isLoaded("pneumaticcraft");
+    public static final boolean FTB_TEAMS_LOADED = ModList.get().isLoaded("ftbteams");
 
     public OmniPipes(IEventBus modEventBus, ModContainer modContainer) {
         ModBlocks.BLOCKS.register(modEventBus);
         ModBlockEntities.BLOCK_ENTITIES.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
         ModDataComponents.COMPONENTS.register(modEventBus);
+        ModRecipes.SERIALIZERS.register(modEventBus);
         ModCreativeTab.CREATIVE_MODE_TABS.register(modEventBus);
         ModMenuTypes.MENUS.register(modEventBus);
         modEventBus.addListener(ModGameTests::registerTests);
+        if (PNEUMATICCRAFT_LOADED) modEventBus.addListener(PneumaticCompat::registerCapabilities);
         modEventBus.addListener(SetFilterPayload::register);
         modEventBus.addListener(SetFilterAmountPayload::register);
         modEventBus.addListener(SetTagFilterPayload::register);

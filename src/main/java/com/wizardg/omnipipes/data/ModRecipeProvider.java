@@ -2,6 +2,7 @@ package com.wizardg.omnipipes.data;
 
 import com.wizardg.omnipipes.OmniPipes;
 import com.wizardg.omnipipes.block.ModBlocks;
+import com.wizardg.omnipipes.item.CardCopyRecipe;
 import com.wizardg.omnipipes.item.ModItems;
 import com.wizardg.omnipipes.util.ModTags;
 import net.minecraft.core.HolderLookup;
@@ -11,6 +12,7 @@ import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
 import net.minecraft.data.recipes.ShapedRecipeBuilder;
 import net.minecraft.data.recipes.ShapelessRecipeBuilder;
+import net.minecraft.data.recipes.SpecialRecipeBuilder;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
@@ -118,6 +120,28 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('P', Items.PAPER)
                 .unlockedBy("has_iron_ingot", has(Items.IRON_INGOT))
                 .save(output);
+
+        //Ender Linker, netherite ingot ringed by ender pearls with chests in the corners
+        shaped(RecipeCategory.REDSTONE, ModBlocks.ENDER_LINKER.get())
+                .pattern("CPC")
+                .pattern("PNP")
+                .pattern("CPC")
+                .define('C', Tags.Items.CHESTS_WOODEN)
+                .define('P', Tags.Items.ENDER_PEARLS)
+                .define('N', Tags.Items.INGOTS_NETHERITE)
+                .unlockedBy("has_pipe", has(ModTags.Items.PIPES))
+                .save(output);
+
+        //Ender Card, paper ringed by 4 ender pearls
+        shaped(RecipeCategory.MISC, ModItems.ENDER_CARD.get())
+                .pattern(" P ")
+                .pattern("PCP")
+                .pattern(" P ")
+                .define('P', Tags.Items.ENDER_PEARLS)
+                .define('C', Items.PAPER)
+                .unlockedBy("has_ender_pearl", has(Tags.Items.ENDER_PEARLS))
+                .save(output);
+        SpecialRecipeBuilder.special(CardCopyRecipe::new).save(output, OmniPipes.MODID + ":ender_card_copy");
 
         //Dyeing, 8 pipes of any color + dye
         ModBlocks.COLORED_PIPES.forEach((color, result) ->

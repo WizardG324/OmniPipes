@@ -5,11 +5,13 @@ import com.wizardg.omnipipes.compat.ars.ArsCompat;
 import com.wizardg.omnipipes.compat.mekanism.MekanismCompat;
 import com.wizardg.omnipipes.item.ModDataComponents;
 import com.wizardg.omnipipes.item.TagFilterItem;
+import com.wizardg.omnipipes.util.ModTags;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
@@ -26,15 +28,19 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 // Filter for one direction of a pipe side. Starts as an empty blacklist, so everything passes.
-// An entry marked with FILTER_CONTENTS (a bucket, a tank, a source jar, a battery) matches what's inside instead of the item.
+// An entry marked with FILTER_CONTENTS (a bucket, a tank, a source jar, a battery, a pressure upgrade, gauge or tube) matches what's inside instead of the item.
 // A Tag Filter entry matches every item and fluid in any of its tags.
 public class PipeFilter {
     public static final int MAX_ENTRIES = 256; // hidden cap so a runaway list can't bloat the save
     public static final int MAX_AMOUNT = 999_999_999; // nine digits, what the amount box takes
     private static final Object ENERGY = new Object(); // lookup key, energy has no types
+    private static final Object PRESSURE = new Object();
 
     // amount 0 = no limit. On a whitelist, extract moves at most this many per transfer and insert fills the
     // target up to this many. Blacklists ignore it.
@@ -115,13 +121,23 @@ public class PipeFilter {
         return entry == null ? 0 : entry.amount();
     }
 
+    // Pressure works like energy, on insert filters only. Its amount is in tenths of a bar, and the target fills up to it.
+    public boolean allowsPressure() {
+        return whitelist || exact(PRESSURE, sample -> true) == null;
+    }
+
+    public int pressureAmount() {
+        Entry entry = whitelist ? exact(PRESSURE, sample -> true) : null;
+        return entry == null ? 0 : entry.amount();
+    }
+
     // What one scroll step changes an entry's amount by: an item, a bucket of fluid or chemical, 100 source or 1000 FE.
     public static int amountStep(ItemStack stack) {
         return switch (contentsKind(stack)) {
             case "fluid", "chemical" -> FluidType.BUCKET_VOLUME;
             case "source" -> 100;
             case "energy" -> 1000;
-            case null, default -> 1;
+            case null, default -> 1; // pressure: 0.1 bar
         };
     }
 
@@ -130,9 +146,14 @@ public class PipeFilter {
         if (holdsFluid(stack)) return "fluid";
         if (OmniPipes.ARS_NOUVEAU_LOADED && ArsCompat.isSourceJar(stack)) return "source";
         if (OmniPipes.MEKANISM_LOADED && MekanismCompat.holdsChemical(stack)) return "chemical";
+        if (OmniPipes.PNEUMATICCRAFT_LOADED && (stack.is(ModTags.Items.PRESSURE_UPGRADE_COMPAT) || PRESSURE_ITEMS.contains(BuiltInRegistries.ITEM.getKey(stack.getItem())))) return "pressure";
         if (holdsEnergy(stack)) return "energy";
         return null;
     }
+
+    // PneumaticCraft items that also add a pressure entry, besides the Pressure Upgrades.
+    private static final Set<ResourceLocation> PRESSURE_ITEMS = Stream.of("pressure_gauge", "pressure_tube", "advanced_pressure_tube", "reinforced_pressure_tube")
+            .map(id -> ResourceLocation.fromNamespaceAndPath("pneumaticcraft", id)).collect(Collectors.toSet());
 
     public static boolean holdsFluid(ItemStack stack) {
         return FluidUtil.getFluidContained(stack).isPresent();
@@ -221,6 +242,7 @@ public class PipeFilter {
                 case "source" -> add(ArsCompat.key(), ArsCompat.key(), e);
                 case "chemical" -> MekanismCompat.addHeld(e.stack(), (value, sample) -> add(value, sample, e));
                 case "energy" -> add(ENERGY, ENERGY, e);
+                case "pressure" -> add(PRESSURE, PRESSURE, e);
                 case null, default -> {}
             }
         }

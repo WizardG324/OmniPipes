@@ -16,6 +16,7 @@
     "omni_pipes:brown_pipe",
     "omni_pipes:green_pipe",
     "omni_pipes:red_pipe",
-    "omni_pipes:black_pipe"
+    "omni_pipes:black_pipe",
+    "omni_pipes:ender_linker"
   ]
 }

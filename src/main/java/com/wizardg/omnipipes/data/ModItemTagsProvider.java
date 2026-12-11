@@ -40,6 +40,7 @@ public class ModItemTagsProvider extends ItemTagsProvider {
         tag(ModTags.Items.CHEMICAL_UPGRADE_COMPAT).add(ModItems.CHEMICAL_UPGRADE.get());
         tag(ModTags.Items.SOURCE_UPGRADE_COMPAT).add(ModItems.SOURCE_UPGRADE.get());
         tag(ModTags.Items.HEAT_UPGRADE_COMPAT).add(ModItems.HEAT_UPGRADE.get());
+        ModItems.PRESSURE_UPGRADES.forEach(upgrade -> tag(ModTags.Items.PRESSURE_UPGRADE_COMPAT).add(upgrade.get()));
         ModTags.Items.UPGRADE_COMPAT.forEach(type -> tag(ModTags.Items.TYPE_UPGRADES).addTag(type));
     }
 }

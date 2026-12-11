@@ -259,6 +259,7 @@ public class PipeMenu extends AbstractContainerMenu {
         int slot = slotIndex - GHOST_START;
         if (slot >= GRID_COLS * rows) return;
         ItemStack contents = buttonNum == 1 ? PipeFilter.contentsOf(getCarried()) : ItemStack.EMPTY;
+        if (!showingInsert() && "pressure".equals(PipeFilter.contentsKind(contents))) return; // pressure filters on insert only
         if (!contents.isEmpty()) setFilterSlot(slot, contents);
         else if (buttonNum == 1) {
             filter().remove(scroll * GRID_COLS + slot);

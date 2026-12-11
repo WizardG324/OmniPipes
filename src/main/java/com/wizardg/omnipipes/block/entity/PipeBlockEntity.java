@@ -2,10 +2,12 @@ package com.wizardg.omnipipes.block.entity;
 
 import com.wizardg.omnipipes.block.ModBlockEntities;
 import com.wizardg.omnipipes.OmniPipes;
+import com.wizardg.omnipipes.block.custom.EnderLinkerBlock;
 import com.wizardg.omnipipes.block.custom.PipeBlock;
 import com.wizardg.omnipipes.command.PipesCommand;
 import com.wizardg.omnipipes.compat.ars.ArsCompat;
 import com.wizardg.omnipipes.compat.mekanism.MekanismCompat;
+import com.wizardg.omnipipes.compat.pneumaticcraft.PneumaticCompat;
 import com.wizardg.omnipipes.config.ServerConfig;
 import com.wizardg.omnipipes.item.ModItems;
 import com.wizardg.omnipipes.util.ModTags;
@@ -14,6 +16,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.Util;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
@@ -33,6 +36,7 @@ import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.fluids.FluidStackLinkedSet;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -146,7 +150,7 @@ public class PipeBlockEntity extends BlockEntity {
         return targetsByChannel.computeIfAbsent(channel, c -> all.stream().filter(t -> t.channel == c).toList());
     }
 
-    private void invalidateNetwork() {
+    void invalidateNetwork() {
         if (network != null) network.valid = false;
     }
 
@@ -331,6 +335,7 @@ public class PipeBlockEntity extends BlockEntity {
     public void setBlockState(BlockState state) {
         super.setBlockState(state);
         invalidateAround();
+        if (level != null) level.invalidateCapabilities(worldPosition); // which sides offer a capability follows the side modes
     }
 
     @Override
@@ -480,6 +485,11 @@ public class PipeBlockEntity extends BlockEntity {
             // Heat skips the timer, it moves every tick.
             if (OmniPipes.MEKANISM_LOADED && be.movesType(dir, ModTags.Items.HEAT_UPGRADE_COMPAT))
                 MekanismCompat.moveHeat(be, dir, be.targets(channel));
+            // Pressure has its own fixed timer, once a second (spread over the second by position).
+            if (OmniPipes.PNEUMATICCRAFT_LOADED && Math.floorMod(time + pos.asLong(), PneumaticCompat.INTERVAL) == 0) {
+                double bar = PneumaticCompat.bar(be, dir);
+                if (bar > 0) PneumaticCompat.movePressure(be, dir, be.targets(channel), bar);
+            }
             if (time < be.nextExtract[i]) continue;
             BlockPos src = pos.relative(dir);
             List<Target> dests = be.distribute(dir, be.targets(channel));
@@ -525,8 +535,8 @@ public class PipeBlockEntity extends BlockEntity {
         if (movesType(dir, ModTags.Items.FLUID_UPGRADE_COMPAT)) {
             IFluidHandler fluids = neighbor(Capabilities.FluidHandler.BLOCK, dir);
             if (fluids != null)
-                for (int i = 0; i < fluids.getTanks(); i++)
-                    if (!fluids.getFluidInTank(i).isEmpty() && filter.allows(fluids.getFluidInTank(i))) return true;
+                for (FluidStack fluid : fluidsIn(fluids))
+                    if (filter.allows(fluid)) return true;
         }
         if (movesType(dir, ModTags.Items.ENERGY_UPGRADE_COMPAT)) {
             IEnergyStorage energy = neighbor(Capabilities.EnergyStorage.BLOCK, dir);
@@ -666,9 +676,9 @@ public class PipeBlockEntity extends BlockEntity {
         if (to == null) return 0;
         int moved = 0;
         Map<PipeFilter.Entry, Integer> stocked = new HashMap<>();
-        for (int tank = 0; tank < from.getTanks() && moved < amount; tank++) {
-            FluidStack fluid = from.getFluidInTank(tank);
-            if (fluid.isEmpty() || refused.contains(fluid) || !extract.allows(fluid) || !insert.allows(fluid)) continue;
+        for (FluidStack fluid : fluidsIn(from)) {
+            if (moved >= amount) break;
+            if (refused.contains(fluid) || !extract.allows(fluid) || !insert.allows(fluid)) continue;
             int limit = amount - moved;
             int batch = extract.amount(fluid);
             PipeFilter.Entry batchEntry = batch > 0 ? extract.match(fluid) : null;
@@ -691,6 +701,18 @@ public class PipeBlockEntity extends BlockEntity {
             moved += done;
         }
         return moved;
+    }
+
+    // What a handler offers. Some, like Create's Hose Pulley, only show their fluid once drained, so an empty one gets a simulated drain.
+    private static List<FluidStack> fluidsIn(IFluidHandler handler) {
+        List<FluidStack> held = new ArrayList<>();
+        for (int i = 0; i < handler.getTanks(); i++)
+            if (!handler.getFluidInTank(i).isEmpty()) held.add(handler.getFluidInTank(i));
+        if (held.isEmpty()) {
+            FluidStack probe = handler.drain(FluidType.BUCKET_VOLUME, IFluidHandler.FluidAction.SIMULATE);
+            if (!probe.isEmpty()) held.add(probe);
+        }
+        return held;
     }
 
     // An energy entry caps each transfer on extract and fills the target only up to its amount on insert.
@@ -754,7 +776,9 @@ public class PipeBlockEntity extends BlockEntity {
 
     public record Target(PipeBlockEntity pipe, Direction dir, BlockPos pos, int channel, PipeFilter filter) {}
 
-    // Every insert side in the network, closest first.
+    private record Node(Level level, BlockPos pos) {}
+
+    // Every insert side in the network, closest first. Ender Linkers can take it into other areas and dimensions.
     private List<Target> findTargets() {
         boolean fresh = network == null || !network.valid;
         if (fresh) {
@@ -762,11 +786,27 @@ public class PipeBlockEntity extends BlockEntity {
             PipesCommand.rebuilds++;
         }
         List<Target> out = new ArrayList<>();
-        Set<BlockPos> seen = new HashSet<>(List.of(worldPosition));
-        ArrayDeque<BlockPos> queue = new ArrayDeque<>(seen);
+        Set<GlobalPos> seen = new HashSet<>(List.of(GlobalPos.of(level.dimension(), worldPosition)));
+        ArrayDeque<Node> queue = new ArrayDeque<>(List.of(new Node(level, worldPosition)));
         while (!queue.isEmpty()) {
-            BlockPos p = queue.poll();
+            Node node = queue.poll();
+            Level level = node.level;
+            BlockPos p = node.pos;
             BlockState s = level.getBlockState(p);
+            // A linker continues into the pipes around it and around every linker it reaches.
+            if (s.getBlock() instanceof EnderLinkerBlock && level.getBlockEntity(p) instanceof EnderLinkerBlockEntity linker) {
+                for (EnderLinkerBlockEntity other : linker.linked()) {
+                    Level otherLevel = other.getLevel();
+                    for (Direction dir : Direction.values()) {
+                        BlockPos n = other.getBlockPos().relative(dir);
+                        if (otherLevel.isLoaded(n) && otherLevel.getBlockState(n).getBlock() instanceof PipeBlock
+                                && otherLevel.getBlockState(n).getValue(SIDES.get(dir.getOpposite())) == PipeBlock.Side.PIPE
+                                && seen.add(GlobalPos.of(otherLevel.dimension(), n)))
+                            queue.add(new Node(otherLevel, n));
+                    }
+                }
+                continue;
+            }
             if (!(s.getBlock() instanceof PipeBlock) || !(level.getBlockEntity(p) instanceof PipeBlockEntity be)) continue;
             if (fresh) {
                 be.network = network;
@@ -776,7 +816,7 @@ public class PipeBlockEntity extends BlockEntity {
                 PipeBlock.Side side = s.getValue(SIDES.get(dir));
                 BlockPos n = p.relative(dir);
                 if (side == PipeBlock.Side.PIPE) {
-                    if (level.isLoaded(n) && seen.add(n)) queue.add(n);
+                    if (level.isLoaded(n) && seen.add(GlobalPos.of(level.dimension(), n))) queue.add(new Node(level, n));
                 } else if (side.inserts() && be.isActive(dir)) {
                     out.add(new Target(be, dir, n, be.getInsertChannel(dir), be.getFilter(dir, true)));
                 }

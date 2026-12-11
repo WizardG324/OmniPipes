@@ -19,6 +19,7 @@ public class ModLootTableProvider extends VanillaBlockLoot {
     @Override
     protected void generate() {
         ModBlocks.ALL_PIPES.forEach(pipe -> dropSelf(pipe.get()));
+        dropSelf(ModBlocks.ENDER_LINKER.get());
     }
 
     @Override

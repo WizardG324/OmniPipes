@@ -60,6 +60,7 @@ public class PipeScreen extends AbstractContainerScreen<PipeMenu> {
     private boolean shownInsert;
     private @Nullable EditBox amountBox; // open while typing an amount, middle-click on a filled filter slot
     private int amountSlot;
+    private boolean amountPressure; // the box takes bar with one decimal
 
     // Layout, worked out in init from the client settings.
     private int rows;
@@ -331,6 +332,10 @@ public class PipeScreen extends AbstractContainerScreen<PipeMenu> {
     @Override
     protected void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         super.renderTooltip(graphics, mouseX, mouseY);
+        if (hoveredSlot != null && PipeMenu.isFilterSlot(hoveredSlot) && !menu.getCarried().isEmpty()) {
+            graphics.renderComponentTooltip(font, clickHints(menu.getCarried()), mouseX, mouseY);
+            return;
+        }
         if (!menu.getCarried().isEmpty() || hoveredSlot == null || hoveredSlot.hasItem()) return;
         if (PipeMenu.isFilterSlot(hoveredSlot))
             graphics.renderTooltip(font, Component.translatable("screen.omni_pipes.filter_slot.tooltip"), mouseX, mouseY);
@@ -371,13 +376,22 @@ public class PipeScreen extends AbstractContainerScreen<PipeMenu> {
         int amount = PipeMenu.isFilterSlot(slot) && slot.hasItem() ? menu.amount(slot.getContainerSlot()) : 0;
         if (amount > 0) {
             // Drawn like a stack count, shrunk when it's wider than the slot (like 999k).
-            String text = shortAmount(amount);
+            String text = isPressure(slot.getItem()) ? bar(amount) : shortAmount(amount);
             float scale = Math.min(1, 17f / font.width(text));
             graphics.pose().translate(slot.x + 17, slot.y + 17, 0);
             graphics.pose().scale(scale, scale, 1);
             graphics.drawString(font, text, -font.width(text), -8, 0xFFFFFFFF, true);
         }
         graphics.pose().popPose();
+    }
+
+    private static boolean isPressure(ItemStack stack) {
+        return "pressure".equals(PipeFilter.contentsKind(stack));
+    }
+
+    // Pressure amounts are tenths of a bar.
+    private static String bar(int tenths) {
+        return tenths / 10 + "." + tenths % 10;
     }
 
     private static String shortAmount(int amount) {
@@ -408,16 +422,32 @@ public class PipeScreen extends AbstractContainerScreen<PipeMenu> {
                 : menu.showingInsert() ? "screen.omni_pipes.amount.insert" : "screen.omni_pipes.amount.extract";
         String full = String.format(Locale.ROOT, "%,d", amount);
         Component value = contents != null ? Component.translatable("screen.omni_pipes.unit." + contents.kind(), full) : Component.literal(full);
+        if (isPressure(stack)) {
+            value = Component.translatable("screen.omni_pipes.unit.pressure", bar(amount));
+            if (!menu.showingInsert()) meaning = "screen.omni_pipes.amount.pressure.extract";
+        }
         lines.add(Component.translatable(meaning, value).withStyle(ChatFormatting.AQUA));
         if (contents != null) lines.add(Component.translatable("screen.omni_pipes.amount." + contents.kind()).withStyle(ChatFormatting.AQUA));
         lines.add(Component.translatable("screen.omni_pipes.amount.hint").withStyle(ChatFormatting.GRAY));
         return lines;
     }
 
+    // What each click does with the held item on a filter slot, matching PipeMenu.clicked.
+    private List<Component> clickHints(ItemStack carried) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable("screen.omni_pipes.click.left", carried.getHoverName()));
+        ItemStack held = PipeFilter.contentsOf(carried);
+        if (isPressure(held) && !menu.showingInsert()) return lines; // right-click does nothing here
+        if (!held.isEmpty()) lines.add(Component.translatable("screen.omni_pipes.click.right", contents(held).name()));
+        else if (hoveredSlot.hasItem()) lines.add(Component.translatable("screen.omni_pipes.click.remove"));
+        return lines;
+    }
+
     private record Contents(Component name, ResourceLocation sprite, int tint, String kind) {}
     private static final ResourceLocation ENERGY_TEXTURE = ResourceLocation.fromNamespaceAndPath(OmniPipes.MODID, "block/energy");
+    private static final ResourceLocation PRESSURE_TEXTURE = ResourceLocation.fromNamespaceAndPath(OmniPipes.MODID, "block/pressure");
 
-    // The fluid, chemical, source or energy a FILTER_CONTENTS entry filters, null for item entries.
+    // The fluid, chemical, source, energy or pressure a FILTER_CONTENTS entry filters, null for item entries.
     private static @Nullable Contents contents(ItemStack stack) {
         return switch (PipeFilter.contentsKind(stack)) {
             case "fluid" -> {
@@ -428,6 +458,7 @@ public class PipeScreen extends AbstractContainerScreen<PipeMenu> {
             case "source" -> new Contents(Component.translatable("screen.omni_pipes.source"), ArsCompat.TEXTURE, 0xFFFFFF, "source");
             case "chemical" -> MekanismCompat.heldLook(stack, (name, sprite, tint) -> new Contents(name, sprite, tint, "chemical"));
             case "energy" -> new Contents(Component.translatable("screen.omni_pipes.energy"), ENERGY_TEXTURE, 0xFFFFFF, "energy");
+            case "pressure" -> new Contents(Component.translatable("screen.omni_pipes.pressure"), PRESSURE_TEXTURE, 0xFFFFFF, "pressure");
             case null, default -> null;
         };
     }
@@ -488,8 +519,9 @@ public class PipeScreen extends AbstractContainerScreen<PipeMenu> {
             amountBox = addWidget(new EditBox(font, leftPos + hoveredSlot.x - 21, topPos + hoveredSlot.y + 18, 58, 14,
                     Component.translatable("screen.omni_pipes.amount.box")));
             amountBox.setMaxLength(9);
-            amountBox.setFilter(text -> text.chars().allMatch(Character::isDigit));
-            amountBox.setValue(String.valueOf(menu.amount(amountSlot)));
+            amountPressure = isPressure(hoveredSlot.getItem());
+            amountBox.setFilter(amountPressure ? text -> text.matches("\\d*(\\.\\d?)?") : text -> text.chars().allMatch(Character::isDigit));
+            amountBox.setValue(amountPressure ? bar(menu.amount(amountSlot)) : String.valueOf(menu.amount(amountSlot)));
             setFocused(amountBox);
             return true;
         }
@@ -506,8 +538,11 @@ public class PipeScreen extends AbstractContainerScreen<PipeMenu> {
     }
 
     private void closeAmountBox(boolean save) {
-        if (save && !amountBox.getValue().isEmpty())
-            PacketDistributor.sendToServer(new SetFilterAmountPayload(menu.containerId, amountSlot, Integer.parseInt(amountBox.getValue())));
+        String typed = amountBox.getValue();
+        if (save && !typed.isEmpty() && !typed.equals(".")) {
+            int amount = amountPressure ? (int) Math.min(Math.round(Double.parseDouble(typed) * 10), PipeFilter.MAX_AMOUNT) : Integer.parseInt(typed);
+            PacketDistributor.sendToServer(new SetFilterAmountPayload(menu.containerId, amountSlot, amount));
+        }
         removeWidget(amountBox);
         amountBox = null;
     }

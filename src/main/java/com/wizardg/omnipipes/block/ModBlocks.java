@@ -1,6 +1,7 @@
 package com.wizardg.omnipipes.block;
 
 import com.wizardg.omnipipes.OmniPipes;
+import com.wizardg.omnipipes.block.custom.EnderLinkerBlock;
 import com.wizardg.omnipipes.block.custom.PipeBlock;
 import com.wizardg.omnipipes.compat.powah.PowahPipeBlock;
 import com.wizardg.omnipipes.item.ModItems;
@@ -38,6 +39,9 @@ public class ModBlocks {
             ALL_PIPES.add(pipe);
         }
     }
+
+    public static final DeferredBlock<EnderLinkerBlock> ENDER_LINKER = registerBlock("ender_linker", EnderLinkerBlock::new,
+            () -> BlockBehaviour.Properties.of().strength(3f, 6f).sound(SoundType.NETHERITE_BLOCK).requiresCorrectToolForDrops());
 
     private static <T extends Block> DeferredBlock<T> registerBlock(String name, Function<BlockBehaviour.Properties, T> block,
                                                                     Supplier<BlockBehaviour.Properties> properties) {

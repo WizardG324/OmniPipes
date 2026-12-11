@@ -6,8 +6,8 @@ import com.wizardg.omnipipes.block.ModBlockEntities;
 import com.wizardg.omnipipes.block.entity.PipeBlockEntity;
 import com.wizardg.omnipipes.compat.ars.ArsCompat;
 import com.wizardg.omnipipes.compat.mekanism.MekanismCompat;
+import com.wizardg.omnipipes.compat.pneumaticcraft.PneumaticCompat;
 import com.wizardg.omnipipes.item.ModDataComponents;
-import com.wizardg.omnipipes.item.ModItems;
 import com.wizardg.omnipipes.item.PipeConfiguratorItem;
 import net.minecraft.nbt.CompoundTag;
 import com.wizardg.omnipipes.screen.PipeMenu;
@@ -142,7 +142,7 @@ public class PipeBlock extends Block implements EntityBlock {
     }
 
     // New block connections start as INSERT, existing modes are kept.
-    // Pipes only connect to the exact same pipe block, so each color is its own network.
+    // Pipes only connect to the exact same pipe block, so each color is its own network. Ender Linkers take any color.
     // A side disabled with the configurator, on this pipe or on the neighboring pipe, never connects.
     protected Side sideFor(Level level, BlockPos pos, Direction dir, Side current) {
         if (level.getBlockEntity(pos) instanceof PipeBlockEntity be && be.isDisabled(dir)) return Side.NONE;
@@ -151,12 +151,14 @@ public class PipeBlock extends Block implements EntityBlock {
         if (neighbor == this)
             return level.getBlockEntity(n) instanceof PipeBlockEntity other && other.isDisabled(dir.getOpposite()) ? Side.NONE : Side.PIPE;
         if (neighbor instanceof PipeBlock) return Side.NONE;
+        if (neighbor instanceof EnderLinkerBlock) return Side.PIPE;
         Direction side = dir.getOpposite();
         boolean handler = level.getCapability(Capabilities.ItemHandler.BLOCK, n, side) != null
                 || level.getCapability(Capabilities.FluidHandler.BLOCK, n, side) != null
                 || level.getCapability(Capabilities.EnergyStorage.BLOCK, n, side) != null
                 || OmniPipes.MEKANISM_LOADED && MekanismCompat.present(level, n, side)
-                || OmniPipes.ARS_NOUVEAU_LOADED && ArsCompat.present(level, n, side);
+                || OmniPipes.ARS_NOUVEAU_LOADED && ArsCompat.present(level, n, side)
+                || OmniPipes.PNEUMATICCRAFT_LOADED && PneumaticCompat.present(level, n, side);
         if (!handler) return Side.NONE;
         return current == Side.NONE || current == Side.PIPE ? Side.INSERT : current;
     }

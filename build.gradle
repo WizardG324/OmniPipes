@@ -51,8 +51,16 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
+        // A second player for multiplayer testing, join the server run at localhost
+        client2 {
+            client()
+            gameDirectory = project.file('run-client2')
+            programArguments.addAll '--username', 'Teammate'
+        }
+
         server {
             server()
+            gameDirectory = project.file('run-server') // its own folder so it can run next to the clients
             programArgument '--nogui'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
@@ -104,6 +112,12 @@ dependencies {
     implementation("curse.maven:ars-nouveau-401955:${ars_nouveau_file_id}")
     runtimeOnly("curse.maven:geckolib-388172:${geckolib_file_id}")
     runtimeOnly("curse.maven:curios-309927:${curios_file_id}")
+    //FTB Teams, Ender Cards also work for the owner's team
+    implementation("curse.maven:ftb-teams-forge-404468:${ftb_teams_file_id}")
+    runtimeOnly("curse.maven:ftb-library-forge-404465:${ftb_library_file_id}")
+    runtimeOnly("curse.maven:architectury-api-419699:${architectury_file_id}")
+    //PneumaticCraft
+    implementation("curse.maven:pneumaticcraft-repressurized-281849:${pneumaticcraft_file_id}")
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {

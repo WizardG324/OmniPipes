@@ -41,6 +41,11 @@ public class UpgradeItem extends Item {
                 tooltip.add(Component.translatable(key + "chemical_amount", ModFormat.decimal(value(ServerConfig.chemicalTiers.get(tier)) / 1000.0)).withStyle(ChatFormatting.GRAY));
             if (OmniPipes.ARS_NOUVEAU_LOADED)
                 tooltip.add(Component.translatable(key + "source_amount", ModFormat.compact(value(ServerConfig.sourceTiers.get(tier)))).withStyle(ChatFormatting.GRAY));
+        } else if (ModItems.PRESSURE_UPGRADES.stream().anyMatch(upgrade -> stack.is(upgrade.get()))) {
+            ModConfigSpec.ConfigValue<Double> bar = stack.is(ModItems.REINFORCED_PRESSURE_UPGRADE.get()) ? ServerConfig.reinforcedPressure
+                    : stack.is(ModItems.ADVANCED_PRESSURE_UPGRADE.get()) ? ServerConfig.advancedPressure : ServerConfig.basicPressure;
+            double value = ServerConfig.SPEC.isLoaded() ? bar.get() : bar.getDefault();
+            tooltip.add(Component.translatable(key + "upgrade.pressure_upgrade", ModFormat.decimal(value)).withStyle(ChatFormatting.GRAY));
         } else {
             tooltip.add(Component.translatable(key + "upgrade." + stack.getItem().builtInRegistryHolder().key().location().getPath()).withStyle(ChatFormatting.GRAY));
         }

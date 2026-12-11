@@ -30,6 +30,12 @@ public class ModItems {
     // Ars Nouveau
     public static final DeferredItem<Item> SOURCE_UPGRADE = ITEMS.registerItem("source_upgrade", UpgradeItem::new, new Item.Properties().stacksTo(16));
 
+    // PneumaticCraft
+    public static final DeferredItem<Item> BASIC_PRESSURE_UPGRADE = ITEMS.registerItem("basic_pressure_upgrade", UpgradeItem::new, new Item.Properties().stacksTo(16));
+    public static final DeferredItem<Item> ADVANCED_PRESSURE_UPGRADE = ITEMS.registerItem("advanced_pressure_upgrade", UpgradeItem::new, new Item.Properties().stacksTo(16));
+    public static final DeferredItem<Item> REINFORCED_PRESSURE_UPGRADE = ITEMS.registerItem("reinforced_pressure_upgrade", UpgradeItem::new, new Item.Properties().stacksTo(16));
+    public static final List<DeferredItem<Item>> PRESSURE_UPGRADES = List.of(BASIC_PRESSURE_UPGRADE, ADVANCED_PRESSURE_UPGRADE, REINFORCED_PRESSURE_UPGRADE);
+
     // Compat upgrades whose mod isn't installed, hidden from the creative tab and recipe viewers since they do nothing.
     public static final List<DeferredItem<Item>> UNAVAILABLE = unavailable();
 
@@ -37,10 +43,13 @@ public class ModItems {
         List<DeferredItem<Item>> hidden = new ArrayList<>();
         if (!OmniPipes.MEKANISM_LOADED) hidden.addAll(MEKANISM_UPGRADES);
         if (!OmniPipes.ARS_NOUVEAU_LOADED) hidden.add(SOURCE_UPGRADE);
+        if (!OmniPipes.PNEUMATICCRAFT_LOADED) hidden.addAll(PRESSURE_UPGRADES);
         return List.copyOf(hidden);
     }
 
     public static final DeferredItem<PipeConfiguratorItem> PIPE_CONFIGURATOR = ITEMS.registerItem("pipe_configurator", PipeConfiguratorItem::new, new Item.Properties().stacksTo(1));
+
+    public static final DeferredItem<EnderCardItem> ENDER_CARD = ITEMS.registerItem("ender_card", EnderCardItem::new, new Item.Properties().stacksTo(16));
 
     public static final DeferredItem<TagFilterItem> TAG_FILTER = ITEMS.registerItem("tag_filter", TagFilterItem::new, new Item.Properties().stacksTo(1));
 }

@@ -11,11 +11,16 @@ public class ServerConfig {
 
     public static final ModConfigSpec.ConfigValue<Boolean> enablePipeOptimizations;
     public static final ModConfigSpec.ConfigValue<Integer> maxSleepTicks;
+    public static final ModConfigSpec.ConfigValue<Boolean> crossDimensionLinks;
+    public static final ModConfigSpec.ConfigValue<Integer> maxLinkDistance;
     public static final Rates base;
     public static final List<Rates> upgradeTiers = new ArrayList<>(); // index 0 = tier 1
     public static final ModConfigSpec.ConfigValue<Integer> chemicalBase;
     public static final List<ModConfigSpec.ConfigValue<Integer>> chemicalTiers = new ArrayList<>(); // index 0 = tier 1
     public static final ModConfigSpec.ConfigValue<Integer> sourceBase;
+    public static final ModConfigSpec.ConfigValue<Double> basicPressure;
+    public static final ModConfigSpec.ConfigValue<Double> advancedPressure;
+    public static final ModConfigSpec.ConfigValue<Double> reinforcedPressure;
     public static final List<ModConfigSpec.ConfigValue<Integer>> sourceTiers = new ArrayList<>(); // index 0 = tier 1
 
     public record Rates(ModConfigSpec.ConfigValue<Integer> transferRate,
@@ -35,6 +40,15 @@ public class ServerConfig {
                         "and a change next to the pipe wakes it.")
                 .defineInRange("maxSleepTicks", 100, 1, 1200);
 
+        BUILDER.pop();
+
+        BUILDER.comment("Ender Linker settings").push("ender_linker");
+        crossDimensionLinks = BUILDER
+                .comment("Let Ender Linkers in different dimensions link.")
+                .define("crossDimensionLinks", true);
+        maxLinkDistance = BUILDER
+                .comment("Farthest apart, in blocks, two Ender Linkers in the same dimension can link. 0 means no limit.")
+                .defineInRange("maxLinkDistance", 0, 0, Integer.MAX_VALUE);
         BUILDER.pop();
 
         BUILDER.comment("Pipe transfer settings, sub sections override these for each upgrade").push("settings");
@@ -74,11 +88,22 @@ public class ServerConfig {
         }
         BUILDER.pop();
 
+        BUILDER.comment("PneumaticCraft settings, used by the Pressure Upgrades when PneumaticCraft is installed.",
+                "Pressure moves once a second, from higher to lower pressure, and never past a target's danger pressure.").push("pneumaticcraft");
+        basicPressure = pressure("basicPressureUpgrade", 5);
+        advancedPressure = pressure("advancedPressureUpgrade", 10);
+        reinforcedPressure = pressure("reinforcedPressureUpgrade", 20);
+        BUILDER.pop();
+
         SPEC = BUILDER.build();
     }
 
     private static ModConfigSpec.ConfigValue<Integer> chemicalRate(int amount) {
         return BUILDER.comment("Chemicals in mB moved per transfer.").defineInRange("chemicalTransferRate", amount, 1, Integer.MAX_VALUE);
+    }
+
+    private static ModConfigSpec.ConfigValue<Double> pressure(String name, double bar) {
+        return BUILDER.comment("Bar a target's pressure can rise per transfer.").defineInRange(name, bar, 0.1, 1000);
     }
 
     private static ModConfigSpec.ConfigValue<Integer> sourceRate(int amount) {

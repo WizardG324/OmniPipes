@@ -2,6 +2,7 @@ package com.wizardg.omnipipes.item;
 
 import com.wizardg.omnipipes.OmniPipes;
 import com.mojang.serialization.Codec;
+import com.wizardg.omnipipes.item.EnderCardItem.CardLink;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.registries.Registries;
@@ -26,6 +27,9 @@ public class ModDataComponents {
     // Pipe Configurator: true while in copy/paste mode (configuration is the default), and the settings it copied.
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> COPY_MODE = COMPONENTS.registerComponentType("copy_mode",
             builder -> builder.persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL));
+    // Ender Card: its frequency and who set it, missing on a blank card.
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<CardLink>> CARD_LINK = COMPONENTS.registerComponentType("card_link",
+            builder -> builder.persistent(CardLink.CODEC).networkSynchronized(CardLink.STREAM_CODEC));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<CompoundTag>> COPIED_SETTINGS = COMPONENTS.registerComponentType("copied_settings",
             builder -> builder.persistent(CompoundTag.CODEC).networkSynchronized(ByteBufCodecs.COMPOUND_TAG));
 }

@@ -19,5 +19,7 @@ public class ModBlockTagsProvider extends BlockTagsProvider {
     @Override
     protected void addTags(HolderLookup.Provider provider) {
         ModBlocks.ALL_PIPES.forEach(pipe -> tag(BlockTags.MINEABLE_WITH_PICKAXE).add(pipe.get()));
+        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.ENDER_LINKER.get());
+        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.ENDER_LINKER.get());
     }
 }

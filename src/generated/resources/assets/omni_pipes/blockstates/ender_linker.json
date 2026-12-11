@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "linked=false": {
+      "model": "omni_pipes:block/ender_linker"
+    },
+    "linked=true": {
+      "model": "omni_pipes:block/ender_linker_linked"
+    }
+  }
+}
